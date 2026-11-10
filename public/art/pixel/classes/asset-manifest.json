@@ -1,0 +1,99 @@
+{
+  "cardAtlases": [
+    {
+      "id": "hanuman",
+      "cells": 30,
+      "width": 576,
+      "height": 480,
+      "bytes": 812257
+    },
+    {
+      "id": "rama",
+      "cells": 30,
+      "width": 576,
+      "height": 480,
+      "bytes": 807031
+    },
+    {
+      "id": "aphai",
+      "cells": 30,
+      "width": 576,
+      "height": 480,
+      "bytes": 811297
+    },
+    {
+      "id": "phaen",
+      "cells": 30,
+      "width": 576,
+      "height": 480,
+      "bytes": 777495
+    },
+    {
+      "id": "phisuea",
+      "cells": 30,
+      "width": 576,
+      "height": 480,
+      "bytes": 807334
+    }
+  ],
+  "uniqueIllustrations": 150,
+  "heroes": [
+    {
+      "id": "rama",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "bytes": 15440
+    },
+    {
+      "id": "rama-action",
+      "width": 256,
+      "height": 256,
+      "alpha": true,
+      "bytes": 76181
+    },
+    {
+      "id": "aphai",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "bytes": 11515
+    },
+    {
+      "id": "aphai-action",
+      "width": 256,
+      "height": 256,
+      "alpha": true,
+      "bytes": 59736
+    },
+    {
+      "id": "phaen",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "bytes": 11775
+    },
+    {
+      "id": "phaen-action",
+      "width": 256,
+      "height": 256,
+      "alpha": true,
+      "bytes": 55622
+    },
+    {
+      "id": "phisuea",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "bytes": 17944
+    },
+    {
+      "id": "phisuea-action",
+      "width": 256,
+      "height": 256,
+      "alpha": true,
+      "bytes": 76934
+    }
+  ],
+  "totalRuntimeBytes": 4340561
+}

@@ -1,0 +1,328 @@
+/* Legend selection and the technique archive share the game's 16-bit frame language. */
+.modal.wide:has(.legend-roster) { width: min(1160px, 95vw); }
+.modal:has(.legend-roster) > .modal-close, .modal:has(.technique-library) > .modal-close { position: sticky; top: -15px; right: 0; float: right; z-index: 35; width: 32px; height: 32px; margin: -15px -10px -20px 8px; background: #10372b; border: 1px solid #bba170; box-shadow: 2px 2px 0 #031a13; }
+.legend-roster, .technique-library { min-width: 0; --legend-color: #d6b977; }
+.legend-roster > .modal-description, .technique-library > .modal-description { max-width: 760px; line-height: 1.65; }
+.legend-choices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 13px; padding: 4px 3px 9px; margin: 20px 0 25px; }
+.legend-choice { position: relative; min-width: 0; min-height: 203px; display: flex; flex-direction: column; align-items: center; padding: 8px 8px 12px; border: 2px solid #6c8254; border-radius: 0; background: #12362a; color: #c5d1ad; text-align: center; box-shadow: inset 2px 2px 0 #2b5037, inset -2px -2px 0 #08271f, 3px 4px 0 #041a14; transition: background .12s steps(1, end), border-color .12s steps(1, end), transform .12s steps(2, end); }
+.legend-choice:hover { transform: translateY(-4px); border-color: var(--legend-color); background: #204b35; }
+.legend-choice.selected { color: #ffe9b9; background: #254a32; border-color: var(--legend-color); box-shadow: inset 0 -4px 0 var(--legend-color), inset 2px 2px 0 #416442, 3px 4px 0 #041a14; }
+.legend-portrait { display: flex; flex-shrink: 0; align-items: flex-end; justify-content: center; width: 100%; height: 126px; overflow: hidden; margin-bottom: 6px; background: repeating-linear-gradient(0deg, transparent 0 15px, #e1d39705 15px 16px); border-bottom: 2px solid #638051; }
+.legend-portrait img { display: block; width: 128px; height: 128px; max-width: none; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(3px 3px 0 #031a13); }
+.legend-choice.selected .legend-portrait { border-bottom-color: var(--legend-color); }
+.legend-choice-name { display: flex; align-items: center; justify-content: center; min-height: 36px; font: 500 19px/1.05 var(--font-display); color: #e8dbb2; }
+.legend-choice.selected .legend-choice-name { color: #fff0c5; }
+.legend-choice > small { display: block; max-width: 145px; margin-top: 4px; color: #aabf9c; font: 11px/1.25 var(--font-ui); }
+.legend-check { position: absolute; right: 6px; top: 6px; box-sizing: content-box; padding: 3px; background: #193a27; color: var(--legend-color); border: 1px solid var(--legend-color); box-shadow: 2px 2px 0 #061f17; }
+.legend-details { display: grid; grid-template-columns: minmax(235px, .9fr) minmax(0, 1.8fr); align-items: start; gap: 24px; padding: 25px 0 20px; border-top: 2px solid #708458; }
+.legend-overview > .eyebrow { color: var(--legend-color); font-size: 10px; letter-spacing: 2px; }
+.legend-overview h3 { margin: 12px 0 13px; font: 500 32px/1.1 var(--font-display); color: #ffe7b5; text-shadow: 2px 2px 0 #08271d; }
+.legend-overview > p { margin: 0 0 18px; color: #c0cfad; font: 13px/1.65 var(--font-ui); }
+.legend-stats { display: flex; flex-wrap: wrap; gap: 11px 20px; margin: 18px 0; }
+.legend-stats > span { display: inline-flex; align-items: center; gap: 7px; color: #dccc96; font-size: 11px; letter-spacing: .8px; }
+.legend-stats svg { color: var(--legend-color); }
+.legend-passive { display: flex; align-items: flex-start; gap: 11px; padding: 15px 12px; background: #204530; border: 1px solid #6d8758; border-left: 3px solid var(--legend-color); box-shadow: 2px 2px 0 #08271b; }
+.legend-passive > svg { flex-shrink: 0; width: 19px; height: 19px; color: var(--legend-color); margin-top: 2px; }
+.legend-passive p { margin: 0; color: #c8d5b1; font-size: 12px; line-height: 1.6; }
+.legend-passive strong { display: block; color: #eed8a6; font-weight: 500; font-size: 14px; margin-bottom: 5px; }
+.legend-overview > .text-button { margin-top: 14px; font-size: 12px; text-align: left; justify-content: flex-start; }
+.legend-starter { min-width: 0; padding-top: 2px; }
+.legend-starter h4 { color: #e4cea0; font: 500 20px/1.2 var(--font-display); margin: 0 0 8px; }
+.legend-starter > p { color: #9fb99a; font-size: 11px; line-height: 1.5; margin: 0 0 22px; }
+.starter-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; padding: 3px; }
+.starter-cards > div { position: relative; min-width: 0; padding-bottom: 24px; }
+.starter-cards .game-card { width: 100%; height: 216px; min-width: 0; transform: none; }
+.starter-cards .game-card .card-art { height: 76px; }
+.starter-cards .game-card .card-title { height: 31px; min-height: 31px; padding: 2px 3px; font-size: 15px; line-height: 1.05; }
+.starter-cards .game-card .card-category { font-size: 7px; gap: 5px; letter-spacing: .8px; }
+.starter-cards .game-card .card-description { font-size: 11px; line-height: 1.25; margin: 7px 4px 0; }
+.starter-cards .game-card .card-base { height: 11px; }
+.starter-quantity { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 2px 9px; color: #e8d39e; font: 14px/1.2 var(--font-display); border: 1px solid #6e8558; background: #24432d; box-shadow: 1px 1px 0 #071f17; }
+.legend-start { position: sticky; bottom: -26px; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 0 14px; margin-top: 14px; background: #11352af5; border-top: 2px solid #8d8e5d; box-shadow: 0 -5px 0 #11352a; }
+.legend-start > p { margin: 0; max-width: 350px; color: #bdcba6; font-size: 11px; line-height: 1.55; }
+.legend-start .gold-button { flex-shrink: 0; min-width: 210px; font-size: 16px; }
+
+.collection-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin: 24px 0 21px; padding: 0 1px 3px; }
+.collection-tabs > button { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 47px; padding: 8px 5px; font: 14px/1.12 var(--font-display); color: #bdcbaa; text-align: center; border: 2px solid #59784f; background: #193d2c; box-shadow: 2px 3px 0 #062218; transition: background .12s steps(1, end), border-color .12s steps(1, end); }
+.collection-tabs > button:hover { border-color: var(--legend-color); background: #295137; }
+.collection-tabs > button[aria-pressed='true'] { color: #ffedbc; border-color: var(--legend-color); background: #31553a; box-shadow: inset 0 -3px 0 var(--legend-color), 2px 3px 0 #062218; }
+.library-filters { display: grid; grid-template-columns: minmax(180px, 1fr) 125px 133px 126px; gap: 11px; align-items: stretch; margin-bottom: 17px; }
+.library-search { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 39px; padding: 0 12px; background: #082a20; border: 2px solid #6c8256; box-shadow: inset 2px 2px 0 #041c16; color: #b8c49c; }
+.library-search:focus-within { border-color: #e8c78a; }
+.library-search input { min-width: 0; width: 100%; height: 36px; margin: 0; padding: 0; border: none; outline: none; background: transparent; color: #ecdfb6; font-family: var(--font-ui); font-size: 13px; }
+.library-search input:focus-visible { outline: none; }
+.library-search input::placeholder { color: #8aa785; opacity: 1; }
+.library-search input::-webkit-search-cancel-button { cursor: pointer; }
+.library-filters select { min-width: 0; padding: 7px 8px; color: #ddd5a9; font: 12px var(--font-ui); background: #234c35; border: 2px solid #6d8657; border-radius: 0; box-shadow: 2px 2px 0 #09271b; cursor: pointer; }
+.library-filters select option { background: #153d2b; color: #f0e2b6; }
+.upgrade-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 8px; color: #c5cfa7; font-size: 12px; background: #234c35; border: 2px solid #6d8657; box-shadow: 2px 2px 0 #09271b; }
+.upgrade-toggle svg { color: #c8b57e; }
+.upgrade-toggle[aria-pressed='true'] { background: #44552f; border-color: #d6bb77; color: #ffe6a9; box-shadow: inset 0 -2px 0 #937f4d, 2px 2px 0 #09271b; }
+.upgrade-toggle[aria-pressed='true'] svg { color: #f7dc9c; }
+.library-result-count { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 0; margin: 0 0 15px; border-top: 1px solid #5a7951; border-bottom: 2px dotted #5a7951; color: #dfcd9d; font: 13px var(--font-display); }
+.library-result-count > span { color: #9ab794; font: 11px var(--font-ui); }
+.card-library-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; gap: 24px 19px; padding: 9px 5px 20px; }
+.card-library-grid .game-card { width: 100%; height: auto; min-height: 292px; min-width: 0; padding: 5px; transform: none; }
+.card-library-grid .game-card:hover:not(:disabled) { transform: translateY(-4px); }
+.card-library-grid .game-card .card-art { height: 100px; }
+.card-library-grid .game-card .card-title { height: 35px; min-height: 35px; padding: 3px; font-size: 17px; line-height: 1.05; }
+.card-library-grid .game-card .card-category { font-size: 8px; letter-spacing: 1px; margin-top: 7px; }
+.card-library-grid .game-card .card-description { display: block; flex: 1; min-height: 99px; margin: 10px 7px 10px; color: #ecedc4; font-size: 12.5px; line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.card-library-grid .game-card .card-base { height: 13px; }
+.card-library-grid .game-card .card-cost { font-size: 19px; }
+.card-inspector { position: sticky; top: -9px; z-index: 14; display: grid; grid-template-columns: 207px minmax(0, 1fr); gap: 32px; align-items: center; margin: 22px 1px 27px; padding: 23px 27px; background: #1a4130; border: 2px solid #ba9f65; box-shadow: inset 3px 3px 0 #31573c, inset -3px -3px 0 #0d2d21, 4px 5px 0 #051c14; }
+.card-inspector > .game-card { width: 207px; height: auto; min-height: 326px; transform: none; }
+.card-inspector .game-card .card-art { height: 126px; }
+.card-inspector .game-card .card-title { height: 38px; min-height: 38px; padding: 4px; font-size: 21px; line-height: 1.1; }
+.card-inspector .game-card .card-category { font-size: 9px; margin-top: 8px; }
+.card-inspector .game-card .card-description { flex: 1; min-height: 110px; margin: 11px 12px 12px; font-size: 14px; line-height: 1.45; color: #edf0c8; text-align: left; overflow-wrap: anywhere; }
+.card-inspector > div { min-width: 0; }
+.card-inspector > div > .eyebrow { color: #c9b77f; font-size: 10px; }
+.card-inspector h3 { margin: 14px 0 17px; font: 500 30px/1.1 var(--font-display); color: #ffe5b0; text-shadow: 2px 2px 0 #0a2a1c; }
+.card-inspector p { margin: 0 0 18px; color: #bdcfaf; font-size: 13px; line-height: 1.7; }
+.card-inspector .text-button { display: flex; justify-content: flex-start; text-align: left; color: #e1c68a; font-size: 13px; }
+.card-inspector .text-button:last-child { margin-top: 5px; color: #9dbb96; font-size: 12px; }
+.library-empty { padding: 45px 12px; text-align: center; color: #b9cca7; font: 17px var(--font-display); }
+.keyword-guide { margin: 26px 0 4px; border: 2px solid #5f8053; background: #163d2a; box-shadow: 2px 3px 0 #072219; }
+.keyword-guide summary { padding: 15px 18px; cursor: pointer; color: #dec996; font: 17px var(--font-display); list-style-position: inside; }
+.keyword-guide summary:hover { background: #234c33; }
+.keyword-guide summary:focus-visible { outline: 2px solid #edcf92; outline-offset: 3px; }
+.keyword-guide dl { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; padding: 20px 20px 23px; margin: 0; border-top: 1px solid #5f8053; }
+.keyword-guide dl > div { min-width: 0; }
+.keyword-guide dt { color: #e2cc98; font: 17px var(--font-display); margin-bottom: 7px; }
+.keyword-guide dd { color: #adc5a2; font: 12px/1.6 var(--font-ui); margin: 0; }
+
+/* Additional shared card and HUD contracts. No artwork paths live in this file. */
+.card-art-image { position: absolute; display: block; z-index: 0; left: 0; top: 50%; width: 100%; aspect-ratio: 1; transform: translateY(-50%); background-repeat: no-repeat; image-rendering: pixelated; }
+.game-card .card-art .art-shade { z-index: 1; }
+.game-card .card-art .card-type-icon { z-index: 2; }
+.card-class-mark { position: absolute; z-index: 7; right: 4px; top: 4px; display: grid; place-items: center; min-width: 21px; height: 18px; padding: 0 4px; background: #143727; border: 1px solid var(--class-color, #b7a265); box-shadow: 1px 1px 0 #031a12; color: var(--class-color, #e4cd91); font: 9px/1 var(--font-display); letter-spacing: .2px; }
+.card-class-mark svg { width: 11px; height: 11px; }
+.hero-action-sheet { background-image: var(--hero-action-art); }
+.hero-class-name { color: var(--class-color, #d0bc86); font-family: var(--font-ui); font-size: 10px; letter-spacing: .5px; }
+.hero-identity > div:last-child { min-width: 0; }
+@media (min-width: 601px) {
+  .hero-identity .class-gift { position: static; height: auto; margin-top: 3px; padding: 0; gap: 4px; border: 0; background: transparent; box-shadow: none; }
+  .hero-identity .class-gift > svg { width: 10px; height: 10px; }
+  .hero-identity .class-gift-progress { margin: 0; font-size: 9px; line-height: 12px; }
+}
+@media (max-width: 600px) {
+  .hero-identity strong { max-width: 148px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+.class-gift { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 210px; padding: 6px 9px; color: var(--class-color, #d8bc7b); background: #193b2b; border: 1px solid #71845a; border-left: 3px solid var(--class-color, #d8bc7b); box-shadow: 2px 2px 0 #041a13; text-align: left; }
+.class-gift:hover { background: #254a33; border-color: var(--class-color, #d8bc7b); }
+.class-gift > svg { width: 17px; height: 17px; flex-shrink: 0; }
+.class-gift > div { min-width: 0; }
+.class-gift-name { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e9d8a9; font-size: 11px; line-height: 1.2; }
+.class-gift-progress { display: block; margin-top: 4px; color: #9db58f; font-size: 9px; line-height: 1.1; letter-spacing: .5px; }
+.class-gift-progress b, .class-gift-progress strong { color: var(--class-color, #d8bc7b); font-weight: 500; }
+.game-card.long-description .card-art { height: 54px; }
+.game-card.long-description .card-description { line-height: 1.2; margin-top: 5px; }
+.card-library-grid .game-card.long-description .card-art { height: 100px; }
+.card-inspector .game-card.long-description .card-art { height: 126px; }
+.starter-cards .game-card.long-description .card-art { height: 65px; }
+.main-header nav { gap: 21px; left: 52%; width: auto; max-width: 54%; }
+.main-header nav button { font-size: 12px; gap: 6px; }
+.main-header nav .nav-count { min-width: 18px; font-size: 9px; }
+.thai .legend-choice-name { font-family: 'Noto Sans Thai', monospace; font-size: 14px; line-height: 1.6; }
+.thai .legend-choice > small { font-size: 9px; line-height: 1.5; }
+.thai .legend-overview h3 { font-family: 'Noto Sans Thai', monospace; font-size: 25px; line-height: 1.5; }
+.thai .legend-overview > p, .thai .legend-passive p { font-size: 11px; line-height: 1.8; }
+.thai .legend-passive strong { font-size: 12px; }
+.thai .legend-starter h4 { font-family: 'Noto Sans Thai', monospace; font-size: 16px; line-height: 1.7; }
+.thai .legend-starter > p { font-size: 10px; line-height: 1.8; }
+.thai .collection-tabs > button { font-family: 'Noto Sans Thai', monospace; font-size: 11px; line-height: 1.6; }
+.thai .card-library-grid .game-card .card-description { font-family: 'Noto Sans Thai', monospace; font-size: 11px; line-height: 1.65; }
+.thai .card-library-grid .game-card .card-title { font-size: 12px; line-height: 1.55; }
+.thai .card-inspector .game-card .card-title { font-size: 15px; line-height: 1.6; }
+.thai .card-inspector .game-card .card-description { font-size: 12px; line-height: 1.75; }
+.thai .card-inspector h3 { font-family: 'Noto Sans Thai', monospace; font-size: 23px; line-height: 1.65; }
+.thai .keyword-guide dt { font-family: 'Noto Sans Thai', monospace; font-size: 13px; line-height: 1.6; }
+.thai .keyword-guide dd { font-size: 11px; line-height: 1.8; }
+@media (min-width: 901px) and (max-height: 800px) {
+  .modal.wide:has(.legend-roster) { max-height: calc(100dvh - 24px); padding-top: 28px; padding-bottom: 28px; }
+  .game-card.long-description .card-art { height: 44px; }
+  .game-card.long-description .card-description { font-size: 11px; line-height: 1.15; }
+  .card-library-grid .game-card.long-description .card-art { height: 100px; }
+  .card-inspector .game-card.long-description .card-art { height: 126px; }
+  .starter-cards .game-card.long-description .card-art { height: 65px; }
+}
+@media (max-width: 1150px) {
+  .main-header nav { gap: 17px; left: 53%; max-width: 53%; }
+  .main-header nav button { font-size: 11px; gap: 5px; }
+  .class-gift { max-width: 170px; gap: 6px; padding: 5px 7px; }
+  .class-gift-name { font-size: 10px; }
+  .class-gift-progress { font-size: 8px; }
+  .legend-details { gap: 21px; }
+}
+@media (max-width: 900px) {
+  .main-header nav { gap: 28px; left: 50%; width: 100%; max-width: none; }
+  .main-header nav button { font-size: 12px; }
+  .legend-choices { gap: 10px; }
+  .legend-portrait { height: 110px; }
+  .legend-portrait img { width: 120px; height: 120px; }
+  .legend-choice { min-height: 190px; padding: 7px 5px 11px; }
+  .legend-choice-name { font-size: 17px; min-height: 35px; }
+  .legend-choice > small { font-size: 10px; }
+  .legend-details { grid-template-columns: 1fr; gap: 26px; }
+  .legend-overview > p { max-width: 540px; }
+  .legend-passive { max-width: 570px; }
+  .starter-cards { gap: 16px; }
+  .starter-cards .game-card { height: 228px; }
+  .starter-cards .game-card .card-art { height: 85px; }
+  .starter-cards .game-card .card-description { font-size: 12px; }
+  .legend-start .gold-button { min-width: 190px; }
+  .collection-tabs { gap: 7px; }
+  .collection-tabs > button { font-size: 12px; min-height: 45px; }
+  .library-filters { grid-template-columns: minmax(150px, 1fr) 108px 113px 110px; gap: 8px; }
+  .library-search { padding: 0 9px; }
+  .library-search input, .library-filters select, .upgrade-toggle { font-size: 11px; }
+  .card-library-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 23px 18px; }
+  .card-inspector { grid-template-columns: 185px minmax(0, 1fr); gap: 25px; padding: 22px; }
+  .card-inspector > .game-card { width: 185px; }
+  .card-inspector h3 { font-size: 27px; }
+}
+@media (max-width: 720px) {
+  .collection-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+  .library-filters { grid-template-columns: minmax(120px, 1fr) 1fr; gap: 10px; }
+  .library-search { grid-column: 1 / -1; }
+  .library-filters .upgrade-toggle { grid-column: 1 / -1; min-height: 36px; }
+  .card-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-inspector { position: relative; top: 0; }
+  .legend-start { align-items: flex-start; }
+  .legend-start > p { max-width: 240px; }
+}
+@media (max-width: 600px) {
+  .main-header nav { gap: 15px; padding: 0 12px; }
+  .main-header nav button { font-size: 10px; gap: 4px; flex-shrink: 0; }
+  .main-header nav button svg { width: 11px; height: 11px; }
+  .main-header nav .nav-count { min-width: 15px; height: 14px; font-size: 8px; margin-left: 0; }
+  .class-gift { position: absolute; left: 18px; bottom: -1px; display: flex; align-items: center; gap: 5px; max-width: 245px; height: 19px; padding: 1px 6px; border-width: 1px; border-left-width: 2px; box-shadow: 1px 1px 0 #041a13; }
+  .class-gift > svg { width: 11px; height: 11px; }
+  .class-gift > div { display: flex; align-items: baseline; gap: 7px; }
+  .class-gift-name { font-size: 8px; line-height: 1; }
+  .class-gift-progress { display: inline; margin: 0; font-size: 7px; line-height: 1; }
+  .hero-class-name { font-size: 7px; letter-spacing: 0; }
+  .legend-roster > .modal-description, .technique-library > .modal-description { font-size: 11px; margin-bottom: 17px; }
+  .legend-choices { display: flex; gap: 12px; width: 100%; overflow-x: auto; overflow-y: hidden; margin: 17px 0 21px; padding: 5px 4px 13px; scroll-snap-type: x proximity; scroll-padding-inline: 4px; scrollbar-width: thin; }
+  .legend-choice { flex: 0 0 132px; width: 132px; min-height: 198px; padding: 7px 7px 12px; scroll-snap-align: center; }
+  .legend-portrait { height: 116px; }
+  .legend-portrait img { width: 128px; height: 128px; }
+  .legend-choice-name { min-height: 34px; font-size: 18px; }
+  .legend-choice > small { font-size: 10px; }
+  .legend-check { top: 4px; right: 4px; padding: 2px; width: 13px; height: 13px; }
+  .legend-details { padding-top: 21px; gap: 24px; }
+  .legend-overview h3 { font-size: 30px; }
+  .legend-overview > p { font-size: 12px; }
+  .legend-stats > span { font-size: 11px; }
+  .legend-passive { padding: 13px 11px; gap: 9px; }
+  .legend-passive p { font-size: 11px; }
+  .legend-passive strong { font-size: 14px; }
+  .legend-starter h4 { font-size: 20px; }
+  .legend-starter > p { font-size: 10px; line-height: 1.6; }
+  .starter-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 17px; }
+  .starter-cards .game-card { height: 222px; }
+  .starter-cards .game-card .card-art { height: 86px; }
+  .starter-cards .game-card .card-title { font-size: 16px; }
+  .starter-cards .game-card .card-description { font-size: 12px; line-height: 1.3; }
+  .starter-quantity { font-size: 13px; }
+  .legend-start { bottom: -24px; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 0 14px; margin-top: 6px; }
+  .legend-start > p { max-width: none; font-size: 10px; line-height: 1.6; }
+  .legend-start .gold-button { width: 100%; min-width: 0; min-height: 43px; font-size: 16px; }
+  .collection-tabs { margin: 18px 0; gap: 8px; }
+  .collection-tabs > button { font-size: 12px; min-height: 43px; padding: 7px 5px; }
+  .library-filters { gap: 9px; }
+  .library-search { min-height: 40px; gap: 7px; }
+  .library-search input { font-size: 12px; height: 35px; }
+  .library-filters select { font-size: 11px; min-height: 37px; }
+  .upgrade-toggle { font-size: 12px; }
+  .library-result-count { font-size: 12px; gap: 7px; margin-bottom: 15px; }
+  .library-result-count > span { font-size: 9px; text-align: right; }
+  .card-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; padding: 8px 4px 18px; }
+  .card-library-grid .game-card { min-height: 294px; padding: 4px; }
+  .card-library-grid .game-card .card-art { height: 93px; }
+  .card-library-grid .game-card .card-title { min-height: 35px; height: 35px; font-size: 16px; }
+  .card-library-grid .game-card .card-category { font-size: 7px; letter-spacing: .6px; }
+  .card-library-grid .game-card .card-description { min-height: 112px; font-size: 12px; line-height: 1.35; margin: 9px 5px 11px; }
+  .card-library-grid .game-card .card-cost { font-size: 17px; }
+  .card-inspector { grid-template-columns: 1fr; justify-items: center; gap: 20px; padding: 24px 18px; margin: 23px 1px 27px; }
+  .card-inspector > .game-card { width: 205px; min-height: 326px; }
+  .card-inspector > div { width: 100%; }
+  .card-inspector .game-card .card-title { font-size: 20px; }
+  .card-inspector .game-card .card-description { font-size: 14px; }
+  .card-inspector h3 { margin: 12px 0; font-size: 27px; }
+  .card-inspector p { font-size: 12px; line-height: 1.6; }
+  .card-inspector .text-button { font-size: 12px; }
+  .keyword-guide summary { font-size: 16px; padding: 13px 14px; }
+  .keyword-guide dl { grid-template-columns: 1fr; padding: 18px 15px 20px; gap: 19px; }
+  .keyword-guide dt { font-size: 17px; }
+  .keyword-guide dd { font-size: 11px; }
+  .game-card.long-description .card-art { height: 32px; }
+  .game-card.long-description .card-description { font-size: 10.5px; line-height: 1.15; margin-top: 4px; }
+  .card-library-grid .game-card.long-description .card-art { height: 93px; }
+  .card-inspector .game-card.long-description .card-art { height: 126px; }
+  .starter-cards .game-card.long-description .card-art { height: 65px; }
+  .card-class-mark { right: 3px; top: 3px; min-width: 17px; height: 15px; font-size: 7px; padding: 0 3px; }
+  .thai .legend-choice-name { font-size: 13px; line-height: 1.65; }
+  .thai .legend-overview h3 { font-size: 23px; }
+  .thai .legend-start .gold-button { font-size: 12px; }
+  .thai .collection-tabs > button { font-size: 10px; line-height: 1.6; }
+  .thai .card-library-grid .game-card .card-title { font-size: 11px; }
+  .thai .card-library-grid .game-card .card-description { font-size: 10.5px; line-height: 1.65; }
+  .thai .card-inspector h3 { font-size: 21px; }
+  .thai .card-inspector .game-card .card-description { font-size: 12px; line-height: 1.7; }
+}
+@media (max-width: 374px) {
+  .main-header nav { gap: 9px; padding: 0 8px; }
+  .main-header nav button { font-size: 9px; gap: 3px; }
+  .main-header nav button svg { width: 10px; height: 10px; }
+  .main-header nav .nav-count { min-width: 13px; font-size: 7px; }
+  .class-gift { left: 12px; max-width: 225px; }
+  .class-gift-name { font-size: 7px; }
+  .legend-choice { flex-basis: 126px; width: 126px; }
+  .card-library-grid { column-gap: 15px; }
+  .card-library-grid .game-card .card-title { font-size: 15px; }
+  .card-library-grid .game-card .card-description { font-size: 11.5px; }
+  .library-result-count { font-size: 11px; }
+  .library-result-count > span { font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .legend-choice, .collection-tabs > button { transition: none; }
+}
+/* Expanded collections and the inspector retain their larger rule text even
+   when the same technique uses the compact long-description treatment in hand. */
+.card-library-grid .game-card.long-description .card-description { font-size: 12.5px; line-height: 1.4; margin: 10px 7px 10px; }
+.card-inspector .game-card.long-description .card-description { font-size: 14px; line-height: 1.45; margin: 11px 12px 12px; }
+.thai .card-library-grid .game-card.long-description .card-description { font-size: 11px; line-height: 1.65; }
+.thai .card-inspector .game-card.long-description .card-description { font-size: 12px; line-height: 1.75; }
+@media (max-width: 600px) {
+  .card-library-grid .game-card.long-description .card-description { font-size: 12px; line-height: 1.35; margin: 9px 5px 11px; }
+  .card-inspector .game-card.long-description .card-description { font-size: 14px; line-height: 1.45; }
+  .thai .card-library-grid .game-card.long-description .card-description { font-size: 10.5px; line-height: 1.65; }
+  .thai .card-inspector .game-card.long-description .card-description { font-size: 12px; line-height: 1.7; }
+}
+@media (max-width: 374px) {
+  .card-library-grid .game-card.long-description .card-description { font-size: 11.5px; }
+}
+
+@media (min-width: 901px) and (max-height: 800px) {
+  .legend-roster > .modal-description { margin-bottom: 12px; }
+  .legend-choices { margin: 12px 0 16px; gap: 12px; }
+  .legend-choice { min-height: 158px; padding: 4px 8px 9px; }
+  .legend-portrait { height: 88px; margin-bottom: 4px; }
+  .legend-portrait img { width: 100px; height: 100px; }
+  .legend-choice-name { min-height: 31px; font-size: 17px; }
+  .legend-choice > small { font-size: 10px; margin-top: 3px; }
+  .legend-details { padding: 16px 0 12px; gap: 22px; }
+  .legend-overview h3 { margin: 7px 0 9px; font-size: 28px; }
+  .legend-overview > p { font-size: 12px; line-height: 1.45; margin-bottom: 10px; }
+  .legend-stats { margin: 10px 0; }
+  .legend-passive { padding: 10px; }
+  .legend-passive p { font-size: 11px; line-height: 1.45; }
+  .legend-overview > .text-button { margin-top: 9px; font-size: 11px; }
+  .legend-starter > p { margin-bottom: 13px; }
+  .starter-cards .game-card { height: 182px; }
+  .starter-cards .game-card .card-art { height: 64px; }
+  .starter-cards .game-card .card-title { font-size: 13px; min-height: 25px; }
+  .starter-cards .game-card .card-description { font-size: 10px; }
+}

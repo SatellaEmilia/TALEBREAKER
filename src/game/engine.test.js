@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ACTS, CARDS, ENEMIES, MAP_NODES, MAX_FLOORS, RELICS, createRun, gameReducer, getAct, getAvailableNodes, getCard, getIntent, migrateRun } from './engine.js'
+import { ACTS, CARDS, CLASSES, ENEMIES, MAP_NODES, MAX_FLOORS, RELICS, createRun, gameReducer, getAct, getAvailableNodes, getCard, getCardPool, getClass, getIntent, migrateRun } from './engine.js'
 
 const act = (s, type, rest = {}) => gameReducer(s, { type, ...rest })
 const injectedCard = (s, id, upgraded = false) => ({ ...s, energy: 3, hand: [{ uid: 'test-card', id, upgraded }] })
@@ -182,8 +182,8 @@ test('defeat and restart are terminal-safe', () => {
   assert.equal(fresh.phase, 'battle'); assert.equal(fresh.hp, 72)
 })
 
-test('campaign content has 30 distinct locations, 30 actual cards, and varied enemy patterns', () => {
-  assert.equal(MAX_FLOORS, 30); assert.equal(ACTS.length, 3); assert.equal(Object.keys(CARDS).length, 30)
+test('campaign content has 30 distinct locations, 150 actual cards, and varied enemy patterns', () => {
+  assert.equal(MAX_FLOORS, 30); assert.equal(ACTS.length, 3); assert.equal(Object.keys(CARDS).length, 150)
   assert.ok(Object.keys(ENEMIES).length >= 12)
   assert.equal(new Set(MAP_NODES.map(n => n.floor)).size, 30)
   assert.equal(new Set(MAP_NODES.map(n => n.name.split(' · ')[0])).size, 30)
@@ -191,7 +191,7 @@ test('campaign content has 30 distinct locations, 30 actual cards, and varied en
   assert.equal(getAct(10).id, 1); assert.equal(getAct({ floor: 11 }).id, 2); assert.equal(getAct(30).background, 'lanka.png')
   for (const c of Object.values(CARDS)) {
     assert.ok(c.nameTh && c.descriptionTh && c.upgrade)
-    assert.ok(c.damage || c.block || c.draw || c.strength || c.heal || c.energy || c.weak || c.poison)
+    assert.ok(c.damage || c.damagePerBlock || c.block || c.draw || c.strength || c.heal || c.energy || c.weak || c.poison || c.vulnerable || c.nextAttack || c.drawOnAttack || c.blockOnAttack || c.burnOnAttack || c.dexterity)
   }
 })
 
@@ -257,15 +257,15 @@ test('elite rewards are permanently upgraded and invalid floor skips are rejecte
   assert.equal(s.deck.at(-1).upgraded, true)
 })
 
-test('valid v2 saves and unfinished v1 saves normalize without losing owned resources', () => {
+test('valid v3 saves and unfinished legacy saves normalize without losing owned resources', () => {
   const s = createRun(12)
   const restored = migrateRun(JSON.parse(JSON.stringify(s)))
-  assert.equal(restored.version, 2); assert.deepEqual(restored.deck, s.deck)
+  assert.equal(restored.version, 3); assert.deepEqual(restored.deck, s.deck)
   assert.deepEqual(restored.hand, s.hand); assert.deepEqual(restored.enemies, s.enemies)
   assert.equal(restored.gold, s.gold); assert.equal(restored.hp, s.hp)
   const old = { ...structuredClone(s), version: 1 }; delete old.relics; delete old.stats.actsCleared
   const upgraded = migrateRun(old)
-  assert.equal(upgraded.version, 2); assert.deepEqual(upgraded.deck, s.deck)
+  assert.equal(upgraded.version, 3); assert.equal(upgraded.classId, 'hanuman'); assert.deepEqual(upgraded.deck, s.deck)
   assert.deepEqual(upgraded.relics, ['immortalSpirit'])
   assert.equal(migrateRun(upgraded).floor, 1)
 })
@@ -286,11 +286,203 @@ test('malformed saves return null rather than reaching React with invalid state'
   assert.ok(safe); assert.equal(safe.statuses.strength, 0); assert.deepEqual(safe.relics, ['immortalSpirit'])
 })
 
+test('five heroes start with their own health, signature cards, relic, metadata, and isolated catalogue', () => {
+  assert.equal(Object.keys(CLASSES).length, 5)
+  assert.equal(getClass('unknown').id, 'hanuman')
+  assert.equal(CARDS.strike.classId, 'neutral'); assert.equal(CARDS.guard.classId, 'neutral')
+  for (const hero of Object.values(CLASSES)) {
+    const s = createRun(16, hero.id)
+    assert.equal(getClass(s).id, hero.id); assert.equal(s.version, 3)
+    assert.equal(s.hp, hero.hp); assert.equal(s.maxHp, hero.hp)
+    assert.deepEqual(s.deck.map(c => c.id), hero.starter)
+    assert.deepEqual(s.relics, [hero.startingRelic])
+    assert.ok(hero.nameTh && hero.titleTh && hero.descriptionTh && hero.passiveTh && hero.color && hero.art)
+    const pool = getCardPool(s)
+    assert.equal(pool.length, hero.id === 'hanuman' ? 30 : 32)
+    assert.ok(pool.every(id => ['neutral', hero.id].includes(CARDS[id].classId)))
+    assert.ok(hero.starter.every(id => pool.includes(id)))
+    assert.equal(new Set(pool.map(id => CARDS[id].artIndex)).size >= 30, true)
+    assert.ok(hero.starter.slice(-2).every(id => s.hand.some(c => c.id === id)))
+  }
+  assert.equal(new Set(Object.values(CARDS).map(c => c.name)).size, 150)
+})
+
+test('class rewards, shops, and event grants never cross into another hero’s techniques', () => {
+  for (const hero of Object.values(CLASSES)) {
+    let s = winBattle(createRun(5, hero.id))
+    assert.ok(s.rewardCards.every(id => CARDS[id].classId === hero.id))
+    const newCard = s.rewardCards[0]
+    s = act(s, 'CHOOSE_REWARD', { cardId: newCard })
+    assert.equal(s.deck.at(-1).id, newCard)
+    const map = structuredClone(s)
+    s = act(s, 'CHOOSE_NODE', { nodeId: 'f2-shop' })
+    assert.ok(s.shopItems.every(item => CARDS[item.cardId].classId === hero.id))
+    s = act(map, 'CHOOSE_NODE', { nodeId: 'f2-event' })
+    const gift = s.event.rewardCard
+    assert.equal(CARDS[gift].classId, hero.id)
+    s = act(s, 'EVENT_CHOICE', { choiceId: 'wisdom' })
+    assert.equal(s.deck.at(-1).id, gift)
+    assert.ok(s.deck.every(c => getCardPool(s).includes(c.id)))
+  }
+})
+
+test('Hanuman grants Energy on the third attack once per turn and resets its counter', () => {
+  let s = createRun(1, 'hanuman')
+  s.enemies[0].hp = 100; s.enemies[0].maxHp = 100
+  s.hand = [0, 1, 2, 3].map(i => ({ uid: `strike-${i}`, id: 'strike', upgraded: false }))
+  for (let i = 0; i < 3; i++) s = act(s, 'PLAY_CARD', { index: 0 })
+  assert.equal(s.energy, 1); assert.equal(s.turnStats.attacks, 3); assert.equal(s.turnStats.hanumanEnergyGranted, true)
+  s = act(s, 'PLAY_CARD', { index: 0 })
+  assert.equal(s.energy, 0); assert.equal(s.turnStats.attacks, 4)
+  s = act(s, 'END_TURN')
+  assert.equal(s.turnStats.attacks, 0); assert.equal(s.turnStats.hanumanEnergyGranted, false)
+})
+
+test('Phra Ram’s precision affects every hit of only the first attack card each turn', () => {
+  let s = act(injectedCard(createRun(1, 'rama'), 'silkstring'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.enemies[0].hp, 10); assert.equal(s.lastEffect.amount, 14)
+  assert.equal(s.turnStats.ramaPrecisionUsed, true)
+  s = act(injectedCard(s, 'strike'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.enemies[0].hp, 4)
+  s = act(s, 'END_TURN')
+  assert.equal(s.turnStats.ramaPrecisionUsed, false)
+})
+
+test('Phra Aphai Mani’s first Skill adds one draw; Powers do not spend the passive', () => {
+  let s = act(injectedCard(createRun(1, 'aphai'), 'steadyrhythm'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.turnStats.aphaiEchoUsed, false)
+  s = act(injectedCard(s, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.lastEffect.drawn, 1); assert.equal(s.turnStats.aphaiEchoUsed, true)
+  s = act(injectedCard(s, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.lastEffect.drawn, 0)
+  s = act(s, 'END_TURN')
+  assert.equal(s.turnStats.aphaiEchoUsed, false)
+})
+
+test('Khun Phaen adds Burn once per turn across all targets, including Burn from a power', () => {
+  let s = createRun(1, 'phaen')
+  s.enemies.push({ ...structuredClone(s.enemies[0]), uid: 'other-yaksha' })
+  s = act(injectedCard(s, 'flamealphabet'), 'PLAY_CARD', { index: 0 })
+  assert.ok(s.enemies.every(e => e.statuses.poison === 5))
+  assert.equal(s.turnStats.phaenEmberUsed, true)
+  s = act(injectedCard(s, 'flamealphabet'), 'PLAY_CARD', { index: 0 })
+  assert.ok(s.enemies.every(e => e.statuses.poison === 8))
+  let powered = act(injectedCard(createRun(1, 'phaen'), 'emberpact'), 'PLAY_CARD', { index: 0 })
+  assert.equal(powered.turnStats.phaenEmberUsed, false)
+  powered = act(injectedCard(powered, 'gale'), 'PLAY_CARD', { index: 0 })
+  assert.equal(powered.enemies[0].statuses.poison, 4)
+  assert.equal(powered.powers.burnOnAttack, 2)
+})
+
+test('Nang Phisuea Samut retains at most six Block only after enemy damage is resolved', () => {
+  let s = createRun(1, 'phisuea')
+  s.block = 20
+  s = act(s, 'END_TURN')
+  assert.equal(s.hp, 86); assert.equal(s.block, 6)
+  let pierced = createRun(1, 'phisuea'); pierced.block = 4
+  pierced = act(pierced, 'END_TURN')
+  assert.equal(pierced.hp, 84); assert.equal(pierced.block, 0)
+})
+
+test('Retain preserves unplayed cards, Ethereal exhausts them, and played Ethereal cards discard normally', () => {
+  let s = createRun(1)
+  s.hand = [{ uid: 'keep', id: 'highcanopy', upgraded: false }, { uid: 'fade', id: 'pearlpause', upgraded: false }, { uid: 'normal', id: 'guard', upgraded: false }]
+  s = act(s, 'END_TURN')
+  assert.ok(s.hand.some(c => c.uid === 'keep'))
+  assert.ok(s.exhaust.some(c => c.uid === 'fade')); assert.ok(s.discard.some(c => c.uid === 'normal'))
+  const played = act(injectedCard(createRun(1), 'pearlpause'), 'PLAY_CARD', { index: 0 })
+  assert.equal(played.discard[0].id, 'pearlpause'); assert.equal(played.exhaust.length, 0)
+})
+
+test('Innate cards enter the opening hand at the next battle without duplicating instances', () => {
+  let s = act(winBattle(createRun(1, 'rama')), 'SKIP_REWARD')
+  s.deck.push({ uid: `c${s.nextUid++}`, id: 'royalcanopy', upgraded: false })
+  s = act(s, 'CHOOSE_NODE', { nodeId: 'f2-battle' })
+  assert.equal(s.hand.length, 5); assert.ok(s.hand.some(c => c.id === 'royalcanopy'))
+  assert.equal(new Set([...s.hand, ...s.drawPile].map(c => c.uid)).size, s.deck.length)
+})
+
+test('armor-piercing attacks preserve Block and lifesteal heals only actual HP damage', () => {
+  let s = createRun(1); s.enemies[0].block = 12
+  s = act(injectedCard(s, 'glimmerpiercer'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.enemies[0].hp, 9); assert.equal(s.enemies[0].block, 12); assert.equal(s.lastEffect.blocked, 0)
+  let drain = createRun(1, 'phisuea'); drain.hp = 40; drain.enemies[0].block = 4
+  drain = act(injectedCard(drain, 'deepwaterbite'), 'PLAY_CARD', { index: 0 })
+  assert.equal(drain.lastEffect.amount, 5); assert.equal(drain.hp, 42); assert.equal(drain.lastEffect.heal, 2)
+})
+
+test('Block-scaled attacks work without a base damage field and round fractional scaling down', () => {
+  let s = createRun(1, 'phisuea'); s.block = 12
+  s = act(injectedCard(s, 'tidalcrush'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.enemies[0].hp, 12); assert.equal(s.block, 12); assert.equal(s.lastEffect.type, 'attack')
+  let mixed = createRun(1, 'phisuea'); mixed.block = 11
+  mixed = act(injectedCard(mixed, 'pearlcrusher'), 'PLAY_CARD', { index: 0 })
+  assert.equal(mixed.lastEffect.amount, 17)
+  const upgraded = getCard({ id: 'tidalcrush', upgraded: true })
+  assert.equal(upgraded.damagePerBlock, 1.5); assert.match(upgraded.description, /1.5/)
+})
+
+test('conditional damage requires an existing Burn or Weak status', () => {
+  let burned = createRun(1, 'phaen'); burned.enemies[0].statuses.poison = 2
+  burned = act(injectedCard(burned, 'smokedagger'), 'PLAY_CARD', { index: 0 })
+  assert.equal(burned.lastEffect.amount, 14)
+  let weak = createRun(1, 'aphai'); weak.enemies[0].statuses.weak = 1
+  weak = act(injectedCard(weak, 'echoingreed'), 'PLAY_CARD', { index: 0 })
+  assert.equal(weak.lastEffect.amount, 13)
+  const plain = act(injectedCard(createRun(1, 'aphai'), 'echoingreed'), 'PLAY_CARD', { index: 0 })
+  assert.equal(plain.lastEffect.amount, 7)
+})
+
+test('next-attack bonuses cover the whole next card then expire; combat powers trigger once per attack card', () => {
+  let s = act(injectedCard(createRun(1), 'quietfletching'), 'PLAY_CARD', { index: 0 })
+  s = act(injectedCard(s, 'gale'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.lastEffect.amount, 18); assert.equal(s.powers.nextAttack, 0)
+  let power = act(injectedCard(createRun(1), 'carvedquiver'), 'PLAY_CARD', { index: 0 })
+  power = act(injectedCard(power, 'forestdiscipline'), 'PLAY_CARD', { index: 0 })
+  power = act(injectedCard(power, 'gale'), 'PLAY_CARD', { index: 0 })
+  assert.equal(power.lastEffect.drawn, 1); assert.equal(power.lastEffect.block, 2); assert.equal(power.block, 5)
+  assert.equal(getCard({ id: 'carvedquiver', upgraded: true }).cost, 0)
+})
+
+test('Dexterity improves later direct card Block, and all combat powers reset between fights', () => {
+  let s = act(injectedCard(createRun(1, 'phisuea'), 'scalememory'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.block, 3); assert.equal(s.powers.dexterity, 2)
+  s = act(injectedCard(s, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.lastEffect.block, 7); assert.equal(s.block, 10)
+  s = act(winBattle(s), 'SKIP_REWARD')
+  s = act(s, 'CHOOSE_NODE', { nodeId: 'f2-battle' })
+  assert.ok(Object.values(s.powers).every(value => value === 0))
+})
+
+test('v3 saves preserve hero identity, powers, counters, and resource ownership; v2 defaults to Hanuman', () => {
+  for (const hero of Object.values(CLASSES)) {
+    const s = createRun(10, hero.id)
+    s.powers.dexterity = 2; s.powers.nextAttack = 5; s.turnStats.attacks = 2; s.turnStats.ramaPrecisionUsed = true
+    const restored = migrateRun(JSON.parse(JSON.stringify(s)))
+    assert.ok(restored); assert.equal(restored.classId, hero.id)
+    assert.deepEqual(restored.powers, s.powers); assert.deepEqual(restored.turnStats, s.turnStats)
+    assert.deepEqual(restored.deck, s.deck); assert.deepEqual(restored.relics, s.relics)
+    assert.equal(act(s, 'RESTART', { seed: 7 }).classId, hero.id)
+    assert.equal(act(s, 'RESTART', { seed: 7, classId: 'rama' }).classId, 'rama')
+  }
+  const old = { ...createRun(1), version: 2 }; delete old.classId; delete old.powers; delete old.turnStats
+  const migrated = migrateRun(old)
+  assert.equal(migrated.version, 3); assert.equal(migrated.classId, 'hanuman')
+  assert.deepEqual(migrated.deck, old.deck); assert.ok(Object.values(migrated.powers).every(n => n === 0))
+  const invalid = createRun(1, 'rama'); invalid.deck[0].id = 'emberblade'
+  assert.equal(migrateRun(invalid), null)
+})
+
 // Play full campaigns using only public actions and unmodified health/decks.
 // This catches encounters, card combinations, and save states missed by small fixtures.
-const cardRank = id => ({ battlecry: 100, royalmandate: 95, thousand: 90, garuda: 85, staff: 80, moonblade: 80, diamondfist: 75, flame: 72, serpentvenom: 70, meteorshower: 68, leap: 65, aegis: 60, moonprayer: 55, tidecut: 50, renewal: 45 }[id] || 35)
-function playCampaign(seed, aggressive = false) {
-  let s = createRun(seed); let steps = 0
+const cardRank = id => {
+  const preferred = { battlecry: 100, royalmandate: 95, thousand: 90, garuda: 85, staff: 80, moonblade: 80, diamondfist: 75, flame: 72, serpentvenom: 70, meteorshower: 68, leap: 65, aegis: 60, moonprayer: 55, tidecut: 50, renewal: 45 }[id]
+  if (preferred) return preferred
+  const c = CARDS[id]
+  return 30 + (c.damage || 0) * (c.hits || 1) + (c.poison || 0) * 2 + (c.block || 0) * .7 + (c.strength || 0) * 10 + (c.dexterity || 0) * 8 + (c.drawOnAttack || 0) * 25 + (c.blockOnAttack || 0) * 12 + (c.burnOnAttack || 0) * 15 + (c.damagePerBlock || 0) * 25 + (c.draw || 0) * 3 - c.cost * 4
+}
+function playCampaign(seed, aggressive = false, classId = 'hanuman') {
+  let s = createRun(seed, classId); let steps = 0
   while (!['victory', 'defeat'].includes(s.phase) && steps++ < 2000) {
     if (steps % 7 === 0) {
       const restored = migrateRun(JSON.parse(JSON.stringify(s)))
@@ -305,7 +497,7 @@ function playCampaign(seed, aggressive = false) {
         const danger = living.reduce((sum, e) => { const intent = getIntent(e); return sum + intent.damage * intent.hits }, 0)
         const needed = Math.max(0, danger - s.block)
         const options = s.hand.map((owned, index) => ({ ...getCard(owned), index })).filter(c => c.cost <= s.energy).map(c => ({ ...c,
-          score: (c.damage || 0) * (c.hits || 1) * (c.target === 'all' ? living.length : 1) + (c.poison || 0) * 2 + (c.strength || 0) * (s.turn < 4 ? 7 : 3) + Math.min(c.block || 0, needed) * .9 + (c.weak || 0) * (danger ? 3 : 1) + (c.vulnerable || 0) * 2 + (c.energy || 0) * 6 + (c.draw || 0) * 3 + Math.min(c.heal || 0, s.maxHp - s.hp) * 1.4,
+          score: ((c.damage || 0) + Math.floor((c.damagePerBlock || 0) * s.block) + (target.statuses.poison ? c.bonusVsBurn || 0 : 0) + (target.statuses.weak ? c.bonusVsWeak || 0 : 0)) * (c.hits || 1) * (c.target === 'all' ? living.length : 1) + (c.poison || 0) * 2 + (c.strength || 0) * (s.turn < 4 ? 7 : 3) + Math.min(c.block || 0, needed) * .9 + (c.weak || 0) * (danger ? 3 : 1) + (c.vulnerable || 0) * 2 + (c.energy || 0) * 6 + (c.draw || 0) * 3 + Math.min(c.heal || 0, s.maxHp - s.hp) * 1.4 + (c.dexterity || 0) * 5 + (c.drawOnAttack || 0) * 16 + (c.blockOnAttack || 0) * 8 + (c.burnOnAttack || 0) * 10 + (c.nextAttack || 0) * 1.1,
         })).sort((a, b) => b.score - a.score)
         if (!options.length) break
         const next = act(s, 'PLAY_CARD', { index: options[0].index, target: target.uid })
@@ -350,4 +542,19 @@ test('100 seeded full campaigns and 20 aggressive routes resolve real combat and
   assert.ok(wins >= 40, 'A reasonable strategy must be able to complete a substantial share of seeds')
   assert.ok(aggressiveWins >= 2, 'Fighting routes must remain viable')
   t.diagnostic(`Balanced routes: ${wins}/100 wins, average ${Math.round(winningHp / Math.max(1, wins))} HP remaining. Aggressive routes: ${aggressiveWins}/20 wins.`)
+})
+
+test('all five playable classes can complete sampled campaigns with only their own techniques', t => {
+  for (const hero of Object.values(CLASSES)) {
+    let wins = 0; let hp = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = playCampaign(seed, false, hero.id)
+      assert.equal(s.classId, hero.id)
+      assert.ok(s.deck.every(c => getCardPool(s).includes(c.id)))
+      assert.ok(s.relics.every(id => !RELICS[id].starting || RELICS[id].classId === hero.id))
+      if (s.phase === 'victory') { wins += 1; hp += s.hp }
+    }
+    assert.ok(wins >= 8, `${hero.name} must have a viable thirty-stage strategy`)
+    t.diagnostic(`${hero.name}: ${wins}/20 wins; average ${Math.round(hp / Math.max(1, wins))} HP remaining.`)
+  }
 })

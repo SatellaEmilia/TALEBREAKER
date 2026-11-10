@@ -3,13 +3,14 @@
  * instances: { uid, id, upgraded }. Definitions live in CARDS; getCard resolves
  * upgrade values. An enemy target is its array index or uid. No timers or DOM.
  */
+import { CLASS_CARDS } from './class-cards.js'
 
 const card = (id, name, nameTh, type, cost, description, descriptionTh, values = {}) => ({
   id, name, nameTh, type, cost, description, descriptionTh,
   rarity: 'common', target: type === 'attack' ? 'enemy' : 'self', ...values,
 })
 
-export const CARDS = Object.freeze({
+const HANUMAN_CARDS = {
   strike: card('strike', 'Wind Strike', 'หมัดวายุ', 'attack', 1, 'Deal 6 damage.', 'สร้างความเสียหาย 6 หน่วย', { damage: 6, upgrade: { damage: 9 }, icon: 'sword', art: 'strike' }),
   guard: card('guard', 'Sacred Guard', 'พิทักษ์กาย', 'skill', 1, 'Gain 5 Block.', 'ได้รับเกราะ 5 หน่วย', { block: 5, upgrade: { block: 8 }, icon: 'shield', art: 'guard' }),
   cloudstep: card('cloudstep', 'Cloud Step', 'เหยียบเมฆา', 'skill', 0, 'Gain 3 Block. Draw 1 card.', 'ได้รับเกราะ 3 หน่วย จั่วไพ่ 1 ใบ', { block: 3, draw: 1, upgrade: { block: 5 }, icon: 'wind', art: 'cloudstep' }),
@@ -40,10 +41,36 @@ export const CARDS = Object.freeze({
   diamondfist: card('diamondfist', 'Diamond Fist', 'หมัดเพชร', 'attack', 2, 'Deal 20 damage. Apply 1 Weak.', 'สร้างความเสียหาย 20 หน่วย ทำให้ศัตรูอ่อนแรง 1 เทิร์น', { damage: 20, weak: 1, upgrade: { damage: 27, weak: 2 }, rarity: 'uncommon', icon: 'sword', art: 'staff' }),
   moonprayer: card('moonprayer', 'Prayer to the Moon', 'คำขอใต้จันทร์', 'skill', 1, 'Restore 8 HP. Draw 1 card. Exhaust.', 'ฟื้นชีวิต 8 หน่วย จั่วไพ่ 1 ใบ ใช้แล้วพักไพ่', { heal: 8, draw: 1, exhaust: true, upgrade: { heal: 12, draw: 2 }, rarity: 'rare', icon: 'heart', art: 'lullaby' }),
   dawnblade: card('dawnblade', 'First Light', 'แสงแรก', 'attack', 0, 'Deal 5 damage. Exhaust.', 'สร้างความเสียหาย 5 หน่วย ใช้แล้วพักไพ่', { damage: 5, exhaust: true, upgrade: { damage: 9 }, icon: 'sun', art: 'strike' }),
+}
+
+export const CARDS = Object.freeze({
+  ...Object.fromEntries(Object.entries(HANUMAN_CARDS).map(([id, definition], artIndex) => [id, { ...definition, classId: ['strike', 'guard'].includes(id) ? 'neutral' : 'hanuman', artIndex }])),
+  ...CLASS_CARDS,
 })
 
+const basicStarter = ['strike', 'strike', 'strike', 'strike', 'guard', 'guard', 'guard', 'guard']
+export const CLASSES = Object.freeze({
+  hanuman: { id: 'hanuman', name: 'Hanuman', nameTh: 'หนุมาน', title: 'The Immortal Warrior', titleTh: 'วานรผู้เป็นอมตะ', description: 'A nimble warrior who chains swift attacks into decisive bursts of energy.', descriptionTh: 'วานรนักรบผู้คล่องแคล่ว ใช้วิชาต่อเนื่องเพื่อปลุกพลังโจมตี', color: '#e6c56b', hp: 72, startingRelic: 'immortalSpirit', startingRelicName: 'Immortal Spirit', startingRelicNameTh: 'จิตวานรอมตะ', passive: 'Your third attack card each turn grants 1 Energy, once per turn.', passiveTh: 'ไพ่โจมตีใบที่สามในแต่ละเทิร์นมอบพลังงาน 1 หน่วย หนึ่งครั้งต่อเทิร์น', starter: [...basicStarter, 'staff', 'cloudstep'], art: 'hanuman.png' },
+  rama: { id: 'rama', name: 'Phra Ram', nameTh: 'พระราม', title: 'The Celestial Archer', titleTh: 'นักรบศรทิพย์', description: 'A precise archer who exposes enemy weaknesses and prepares powerful arrows.', descriptionTh: 'นักรบธนูผู้แม่นยำ เปิดจุดอ่อนศัตรูและเตรียมศรอันทรงพลัง', color: '#8ccf8d', hp: 72, startingRelic: 'bowOfDawn', startingRelicName: 'Bow of Dawn', startingRelicNameTh: 'คันศรอรุณ', passive: 'Your first attack card each turn deals 3 additional damage per hit.', passiveTh: 'ไพ่โจมตีใบแรกในแต่ละเทิร์นสร้างความเสียหายเพิ่ม 3 หน่วยต่อครั้ง', starter: [...basicStarter, 'ramashot', 'steadybow'], art: 'rama.png' },
+  aphai: { id: 'aphai', name: 'Phra Aphai Mani', nameTh: 'พระอภัยมณี', title: 'The Tide-Song Virtuoso', titleTh: 'จอมมนต์เพลงสมุทร', description: 'An enchanted musician who weakens enemies and conducts a flowing hand of techniques.', descriptionTh: 'ผู้ใช้ท่วงทำนองอาคม ทำให้ศัตรูอ่อนแรงและจั่ววิชาต่อเนื่อง', color: '#7acfe6', hp: 68, startingRelic: 'seaFlute', startingRelicName: 'Sea-Flute', startingRelicNameTh: 'ขลุ่ยสมุทร', passive: 'The first Skill you play each turn draws 1 additional card.', passiveTh: 'ไพ่ทักษะใบแรกที่ใช้ในแต่ละเทิร์นจั่วไพ่เพิ่ม 1 ใบ', starter: [...basicStarter, 'openingnote', 'gentlechord'], art: 'aphai.png' },
+  phaen: { id: 'phaen', name: 'Khun Phaen', nameTh: 'ขุนแผน', title: 'The Ember Spellblade', titleTh: 'นักรบคาถาอัคคี', description: 'A spellblade who binds lasting fire to his blade and turns consumed techniques into momentum.', descriptionTh: 'นักรบคาถาผสานดาบและเปลวไฟ ใช้วิชาอาคมเพื่อเร่งจังหวะการต่อสู้', color: '#f29164', hp: 74, startingRelic: 'emberSeal', startingRelicName: 'Ember Seal', startingRelicNameTh: 'ยันต์สะเก็ดเพลิง', passive: 'The first card that applies Burn each turn applies 2 additional Burn to its targets.', passiveTh: 'ไพ่ใบแรกที่ทำให้เผาไหม้ในแต่ละเทิร์นเพิ่มเผาไหม้อีก 2 หน่วยแก่เป้าหมาย', starter: [...basicStarter, 'emberblade', 'wardingscript'], art: 'phaen.png' },
+  phisuea: { id: 'phisuea', name: 'Nang Phisuea Samut', nameTh: 'นางผีเสื้อสมุทร', title: 'The Ocean Colossus', titleTh: 'มหายักษ์แห่งสมุทร', description: 'A relentless tide bruiser who carries protection forward and turns Block into crushing force.', descriptionTh: 'ยักษ์สมุทรผู้ทรหด สะสมเกราะข้ามเทิร์นและแปรพลังป้องกันเป็นหมัดคลื่น', color: '#9cacee', hp: 86, startingRelic: 'tideHeart', startingRelicName: 'Heart of the Tide', startingRelicNameTh: 'หัวใจเกลียวคลื่น', passive: 'Keep up to 6 unused Block after enemy attacks at the start of your next turn.', passiveTh: 'เก็บเกราะที่เหลือหลังศัตรูโจมตีได้สูงสุด 6 หน่วยเมื่อเริ่มเทิร์นถัดไป', starter: [...basicStarter, 'tidalblow', 'shellguard'], art: 'phisuea.png' },
+})
+
+export function getClass(value) {
+  const id = typeof value === 'object' && value ? value.classId : value
+  return Object.hasOwn(CLASSES, id) ? CLASSES[id] : CLASSES.hanuman
+}
+
+/** All class cards plus the two shared basic techniques; reward selection excludes starters. */
+export function getCardPool(value = 'hanuman') {
+  const id = getClass(value).id
+  return Object.keys(CARDS).filter(cardId => CARDS[cardId].classId === id || CARDS[cardId].classId === 'neutral')
+}
+
 export function getCard(instance) {
-  const definition = CARDS[typeof instance === 'string' ? instance : instance?.id]
+  const id = typeof instance === 'string' ? instance : instance?.id
+  const definition = Object.hasOwn(CARDS, id) ? CARDS[id] : null
   if (!definition) return null
   const upgraded = Boolean(instance?.upgraded)
   const resolved = { ...definition, ...(upgraded ? definition.upgrade : {}), upgraded }
@@ -56,6 +83,7 @@ export function getCard(instance) {
       en.push(`Deal ${resolved.damage} damage${resolved.hits ? ` ${resolved.hits} times` : ''}${resolved.target === 'all' ? ' to ALL enemies' : ''}.`)
       th.push(`สร้างความเสียหาย ${resolved.damage} หน่วย${resolved.hits ? ` ${resolved.hits} ครั้ง` : ''}${resolved.target === 'all' ? 'แก่ศัตรูทั้งหมด' : ''}`)
     }
+    if (resolved.damagePerBlock) { en.push(`Add damage equal to ${resolved.damagePerBlock === 1 ? '' : `${resolved.damagePerBlock} × `}your current Block.`); th.push(`เพิ่มความเสียหายเท่ากับเกราะปัจจุบัน${resolved.damagePerBlock === 1 ? '' : ` × ${resolved.damagePerBlock}`}`) }
     if (resolved.block) { en.push(`Gain ${resolved.block} Block.`); th.push(`ได้รับเกราะ ${resolved.block} หน่วย`) }
     if (resolved.strength) { en.push(`Gain ${resolved.strength} Strength for this battle.`); th.push(`ได้รับพลังโจมตี ${resolved.strength} หน่วยตลอดการต่อสู้`) }
     if (resolved.weak) { en.push(`Apply ${resolved.weak} Weak${resolved.target === 'all' ? ' to ALL enemies' : ''}.`); th.push(`ทำให้ศัตรู${resolved.target === 'all' ? 'ทั้งหมด' : ''}อ่อนแรง ${resolved.weak} เทิร์น`) }
@@ -64,6 +92,18 @@ export function getCard(instance) {
     if (resolved.draw) { en.push(`Draw ${resolved.draw} card${resolved.draw > 1 ? 's' : ''}.`); th.push(`จั่วไพ่ ${resolved.draw} ใบ`) }
     if (resolved.energy) { en.push(`Gain ${resolved.energy} Energy.`); th.push(`ได้รับพลังงาน ${resolved.energy} หน่วย`) }
     if (resolved.heal) { en.push(`Restore ${resolved.heal} HP.`); th.push(`ฟื้นฟูพลังชีวิต ${resolved.heal} หน่วย`) }
+    if (resolved.dexterity) { en.push(`Gain ${resolved.dexterity} Dexterity.`); th.push(`ได้รับความคล่องตัว ${resolved.dexterity} หน่วย`) }
+    if (resolved.nextAttack) { en.push(`Your next attack gains ${resolved.nextAttack} damage per hit.`); th.push(`ไพ่โจมตีถัดไปแรงขึ้น ${resolved.nextAttack} หน่วยต่อครั้ง`) }
+    if (resolved.drawOnAttack) { en.push(`Each attack card draws ${resolved.drawOnAttack} card${resolved.drawOnAttack > 1 ? 's' : ''} this battle.`); th.push(`ไพ่โจมตีแต่ละใบจั่วไพ่ ${resolved.drawOnAttack} ใบตลอดการต่อสู้`) }
+    if (resolved.blockOnAttack) { en.push(`Each attack card grants ${resolved.blockOnAttack} Block this battle.`); th.push(`ไพ่โจมตีแต่ละใบมอบเกราะ ${resolved.blockOnAttack} หน่วยตลอดการต่อสู้`) }
+    if (resolved.burnOnAttack) { en.push(`Each attack card applies ${resolved.burnOnAttack} Burn this battle.`); th.push(`ไพ่โจมตีแต่ละใบเผาไหม้ ${resolved.burnOnAttack} หน่วยตลอดการต่อสู้`) }
+    if (resolved.bonusVsBurn) { en.push(`Deal ${resolved.bonusVsBurn} extra damage per hit to Burning enemies.`); th.push(`โจมตีศัตรูที่เผาไหม้แรงขึ้น ${resolved.bonusVsBurn} หน่วยต่อครั้ง`) }
+    if (resolved.bonusVsWeak) { en.push(`Deal ${resolved.bonusVsWeak} extra damage per hit to Weak enemies.`); th.push(`โจมตีศัตรูที่อ่อนแรงแรงขึ้น ${resolved.bonusVsWeak} หน่วยต่อครั้ง`) }
+    if (resolved.armorPiercing) { en.push('Ignore enemy Block.'); th.push('โจมตีทะลุเกราะศัตรู') }
+    if (resolved.lifesteal) { en.push(`Heal for ${Math.round((resolved.lifesteal === true ? 1 : resolved.lifesteal) * 100)}% of HP damage dealt.`); th.push(`ฟื้นชีวิต ${Math.round((resolved.lifesteal === true ? 1 : resolved.lifesteal) * 100)}% ของความเสียหายต่อชีวิต`) }
+    if (resolved.innate) { en.push('Starts in your opening hand.'); th.push('อยู่ในมือเมื่อเริ่มการต่อสู้') }
+    if (resolved.retain) { en.push('Retain.'); th.push('เก็บค้างมือ') }
+    if (resolved.ethereal) { en.push('Exhaust if unplayed at end of turn.'); th.push('หากไม่ใช้จะพักไพ่เมื่อจบเทิร์น') }
     if (resolved.exhaust) { en.push('Exhaust.'); th.push('ใช้แล้วพักไพ่') }
     resolved.description = en.join(' '); resolved.descriptionTh = th.join(' ')
   }
@@ -82,7 +122,11 @@ export function getAct(value) {
 }
 
 export const RELICS = Object.freeze({
-  immortalSpirit: { id: 'immortalSpirit', name: 'Immortal Spirit', nameTh: 'จิตวานรอมตะ', description: 'Begin every battle with 3 Block.', descriptionTh: 'เริ่มทุกการต่อสู้ด้วยเกราะ 3 หน่วย', icon: 'sun' },
+  immortalSpirit: { id: 'immortalSpirit', name: 'Immortal Spirit', nameTh: 'จิตวานรอมตะ', description: 'Begin every battle with 3 Block.', descriptionTh: 'เริ่มทุกการต่อสู้ด้วยเกราะ 3 หน่วย', icon: 'sun', starting: true, classId: 'hanuman' },
+  bowOfDawn: { id: 'bowOfDawn', name: 'Bow of Dawn', nameTh: 'คันศรอรุณ', description: CLASSES.rama.passive, descriptionTh: CLASSES.rama.passiveTh, icon: 'sun', starting: true, classId: 'rama' },
+  seaFlute: { id: 'seaFlute', name: 'Sea-Flute', nameTh: 'ขลุ่ยสมุทร', description: CLASSES.aphai.passive, descriptionTh: CLASSES.aphai.passiveTh, icon: 'music', starting: true, classId: 'aphai' },
+  emberSeal: { id: 'emberSeal', name: 'Ember Seal', nameTh: 'ยันต์สะเก็ดเพลิง', description: CLASSES.phaen.passive, descriptionTh: CLASSES.phaen.passiveTh, icon: 'flame', starting: true, classId: 'phaen' },
+  tideHeart: { id: 'tideHeart', name: 'Heart of the Tide', nameTh: 'หัวใจเกลียวคลื่น', description: CLASSES.phisuea.passive, descriptionTh: CLASSES.phisuea.passiveTh, icon: 'shield', starting: true, classId: 'phisuea' },
   sunEmber: { id: 'sunEmber', name: 'Ember of the Sun', nameTh: 'สะเก็ดสุริยา', description: 'Begin every battle with 2 Strength.', descriptionTh: 'เริ่มทุกการต่อสู้ด้วยพลังโจมตี 2 หน่วย', icon: 'flame' },
   lotusHeart: { id: 'lotusHeart', name: 'Heart of the Lotus', nameTh: 'หัวใจบัวแก้ว', description: 'Gain 18 maximum HP and heal 18 HP now. Heal 4 HP after every victory.', descriptionTh: 'เพิ่มชีวิตสูงสุด 18 หน่วยและฟื้นชีวิต 18 หน่วยทันที ฟื้นชีวิต 4 หน่วยหลังชนะทุกครั้ง', icon: 'heart' },
   windBell: { id: 'windBell', name: 'Bell of the Four Winds', nameTh: 'กระดิ่งจตุรวายุ', description: 'Draw 1 additional card at the start of every turn.', descriptionTh: 'จั่วไพ่เพิ่ม 1 ใบเมื่อเริ่มทุกเทิร์น', icon: 'wind' },
@@ -163,8 +207,9 @@ export const MAP_NODES = Object.freeze(locations.flatMap(([name, nameTh], index)
 }))
 
 const emptyStatuses = () => ({ strength: 0, weak: 0, vulnerable: 0, poison: 0 })
-const rewardPool = Object.keys(CARDS).filter(id => !['strike', 'guard', 'staff', 'cloudstep'].includes(id))
-const starter = ['strike', 'strike', 'strike', 'strike', 'guard', 'guard', 'guard', 'guard', 'staff', 'cloudstep']
+const emptyPowers = () => ({ nextAttack: 0, drawOnAttack: 0, blockOnAttack: 0, burnOnAttack: 0, dexterity: 0 })
+const emptyTurnStats = () => ({ attacks: 0, skills: 0, cardsPlayed: 0, hanumanEnergyGranted: false, ramaPrecisionUsed: false, aphaiEchoUsed: false, phaenEmberUsed: false })
+const rewardPool = s => getCardPool(s).filter(id => !getClass(s).starter.includes(id))
 
 function seedNumber(seed) {
   if (typeof seed === 'number') return seed >>> 0 || 1
@@ -202,8 +247,8 @@ function draw(s, count) {
 function damageValue(base, attacker, defender) {
   return Math.max(0, Math.floor((base + (attacker.strength || 0)) * (attacker.weak > 0 ? 0.75 : 1) * (defender.vulnerable > 0 ? 1.5 : 1)))
 }
-function hurt(target, amount) {
-  const absorbed = Math.min(target.block, amount)
+function hurt(target, amount, armorPiercing = false) {
+  const absorbed = armorPiercing ? 0 : Math.min(target.block, amount)
   target.block -= absorbed
   const dealt = Math.min(target.hp, amount - absorbed)
   target.hp -= dealt
@@ -246,33 +291,39 @@ function beginBattle(s, type) {
   s.act = getAct(s).id; setMaxEnergy(s)
   const stage = (s.floor - 1) % 10 + 1
   s.phase = 'battle'; s.turn = 1; s.block = (hasRelic(s, 'immortalSpirit') ? 3 : 0) + (hasRelic(s, 'moonMirror') ? 3 : 0); s.energy = s.maxEnergy
-  s.statuses = { ...emptyStatuses(), strength: hasRelic(s, 'sunEmber') ? 2 : 0 }; s.hand = []; s.discard = []; s.exhaust = []
+  s.statuses = { ...emptyStatuses(), strength: hasRelic(s, 'sunEmber') ? 2 : 0 }; s.powers = emptyPowers(); s.turnStats = emptyTurnStats(); s.hand = []; s.discard = []; s.exhaust = []
   s.drawPile = shuffle(s, s.deck.map(c => ({ ...c })))
+  // Innate cards are pulled from the shuffled deck, preserving unique instances.
+  const innate = s.drawPile.filter(c => getCard(c).innate).slice(0, 10)
+  s.hand.push(...innate)
+  const innateUids = new Set(innate.map(c => c.uid))
+  s.drawPile = s.drawPile.filter(c => !innateUids.has(c.uid))
   if (type === 'boss') s.enemies = [makeEnemy(s, ['rootwarden', 'tidequeen', 'sovereign'][s.act - 1])]
   else if (type === 'elite') s.enemies = [makeEnemy(s, ['guardian', 'stormdrake', 'ironrakshasa'][s.act - 1], stage)]
   else s.enemies = ENCOUNTERS[s.act - 1][stage - 1].map(id => makeEnemy(s, id, stage === 1 ? 0 : stage - 1))
   if (hasRelic(s, 'nagaPearl')) for (const enemy of s.enemies) enemy.statuses.weak = 2
-  draw(s, 5 + (hasRelic(s, 'windBell') ? 1 : 0))
+  draw(s, Math.max(0, 5 + (hasRelic(s, 'windBell') ? 1 : 0) - s.hand.length))
   log(s, `Floor ${s.floor}: ${MAP_NODES.find(n => n.id === s.currentNode)?.name || 'A new battle'}.`)
   if (hasRelic(s, 'immortalSpirit')) log(s, 'Immortal Spirit grants 3 Block at the start of battle.')
   effect(s, 'battle')
 }
 
-export function createRun(seed) {
+export function createRun(seed, classId = 'hanuman') {
   const actualSeed = seed ?? Date.now()
+  const hero = getClass(classId)
   const s = {
-    version: 2, seed: actualSeed, rng: seedNumber(actualSeed), nextUid: 1,
+    version: 3, classId: hero.id, seed: actualSeed, rng: seedNumber(actualSeed), nextUid: 1,
     phase: 'battle', act: 1, floor: 1, currentNode: 'f1-battle', path: ['f1-battle'],
-    hp: 72, maxHp: 72, block: 0, energy: 3, maxEnergy: 3, gold: 80,
+    hp: hero.hp, maxHp: hero.hp, block: 0, energy: 3, maxEnergy: 3, gold: 80,
     deck: [], drawPile: [], hand: [], discard: [], exhaust: [], enemies: [],
-    statuses: emptyStatuses(), relics: ['immortalSpirit'], relicChoices: [], turn: 1, rewardCards: [], rewardGold: 0, rewardUpgraded: false,
+    statuses: emptyStatuses(), powers: emptyPowers(), turnStats: emptyTurnStats(), relics: [hero.startingRelic], relicChoices: [], turn: 1, rewardCards: [], rewardGold: 0, rewardUpgraded: false,
     shopItems: [], event: null, log: [], lastEffect: null, effectCount: 0,
     stats: { cardsPlayed: 0, battlesWon: 0, damageDealt: 0, goldEarned: 0, actsCleared: 0 },
   }
-  s.deck = starter.map(id => instance(s, id))
+  s.deck = hero.starter.map(id => instance(s, id))
   beginBattle(s, 'battle')
   // The opening hand teaches attack, defense, and free card draw every run.
-  const openingIds = ['strike', 'guard', 'staff', 'cloudstep', 'strike']
+  const openingIds = ['strike', 'guard', ...hero.starter.slice(-2), 'strike']
   const pool = [...s.hand, ...s.drawPile]
   s.hand = openingIds.map(id => pool.splice(pool.findIndex(c => c.id === id), 1)[0])
   s.drawPile = shuffle(s, pool)
@@ -296,12 +347,12 @@ function finishBattle(s) {
       s.phase = 'victory'; log(s, 'The Tenfold King falls. Across thirty stages, your legend is written.'); effect(s, 'victory'); return true
     }
     s.maxHp += 12; s.hp = Math.min(s.maxHp, s.hp + Math.round(s.maxHp * 0.5)); setMaxEnergy(s)
-    s.relicChoices = shuffle(s, Object.keys(RELICS).filter(id => !s.relics.includes(id))).slice(0, 3)
+    s.relicChoices = shuffle(s, Object.keys(RELICS).filter(id => !RELICS[id].starting && !s.relics.includes(id))).slice(0, 3)
     s.phase = 'relic'; s.block = 0
     log(s, `Act ${s.act} complete! +12 maximum HP, restored health, +1 Energy every turn, and ${gold} gold. Choose a relic.`)
     effect(s, 'relic', gold); return true
   }
-  s.rewardCards = shuffle(s, rewardPool).slice(0, 3)
+  s.rewardCards = shuffle(s, rewardPool(s)).slice(0, 3)
   s.rewardUpgraded = elite; s.phase = 'reward'; s.block = 0
   log(s, `Battle won! Gained ${gold} gold. Choose a new technique.`)
   effect(s, 'reward', gold)
@@ -333,7 +384,9 @@ const eventStories = [
 ]
 function eventChoices(s) {
   const act = getAct(s).id; const variant = Math.floor((s.floor % 10) / 2) % 3
-  const rewardCard = [['thousand', 'moonblade', 'renewal'], ['meteorshower', 'serpentvenom', 'nagasong'], ['garuda', 'royalmandate', 'diamondfist']][act - 1][variant]
+  const classPool = rewardPool(s)
+  const legacyGifts = [['thousand', 'moonblade', 'renewal'], ['meteorshower', 'serpentvenom', 'nagasong'], ['garuda', 'royalmandate', 'diamondfist']]
+  const rewardCard = getClass(s).id === 'hanuman' ? legacyGifts[act - 1][variant] : classPool[((act - 1) * 7 + variant * 3) % classPool.length]
   const cost = 4 + act * 2; const heal = 14 + act * 4; const gold = 25 + act * 10
   const location = MAP_NODES.find(n => n.id === s.currentNode)
   return {
@@ -348,31 +401,36 @@ function eventChoices(s) {
   }
 }
 
-/** Return a fully normalized v2 run, or null when an essential save is invalid. */
+/** Return a fully normalized v3 run, or null when an essential save is invalid. */
 export function migrateRun(saved) {
   try {
-    if (!saved || typeof saved !== 'object' || ![1, 2].includes(saved.version)) return null
+    if (!saved || typeof saved !== 'object' || ![1, 2, 3].includes(saved.version)) return null
+    if (saved.version === 3 && !Object.hasOwn(CLASSES, saved.classId)) return null
     if (!Number.isInteger(saved.floor) || saved.floor < 1 || saved.floor > (saved.version === 1 ? 7 : MAX_FLOORS)) return null
     if (!Number.isFinite(saved.maxHp) || saved.maxHp <= 0 || saved.maxHp > 10000 || !Number.isFinite(saved.hp) || saved.hp < 0 || saved.hp > saved.maxHp) return null
     if (!Number.isFinite(saved.gold) || saved.gold < 0 || saved.gold > 10000000 || !Array.isArray(saved.deck) || !saved.deck.length || saved.deck.length > 150) return null
     const validPhase = ['battle', 'map', 'reward', 'relic', 'camp', 'event', 'shop', 'victory', 'defeat']
     if (!validPhase.includes(saved.phase)) return null
-    const s = createRun(typeof saved.seed === 'number' || typeof saved.seed === 'string' ? saved.seed : 111026)
+    const s = createRun(typeof saved.seed === 'number' || typeof saved.seed === 'string' ? saved.seed : 111026, saved.version === 3 ? saved.classId : 'hanuman')
+    const allowedCards = new Set(getCardPool(s))
     const cleanCard = (c, index) => {
-      if (!c || typeof c !== 'object' || !Object.hasOwn(CARDS, c.id)) throw new Error('Invalid card')
+      if (!c || typeof c !== 'object' || !allowedCards.has(c.id)) throw new Error('Invalid card')
       return { uid: typeof c.uid === 'string' && c.uid.length < 80 ? c.uid : `m${index}`, id: c.id, upgraded: Boolean(c.upgraded) }
     }
     s.deck = saved.deck.map(cleanCard)
     if (new Set(s.deck.map(c => c.uid)).size !== s.deck.length) return null
     const cleanStatuses = value => Object.fromEntries(Object.keys(emptyStatuses()).map(key => [key, Number.isFinite(value?.[key]) ? Math.max(0, Math.min(10000, Math.floor(value[key]))) : 0]))
-    s.version = 2; s.floor = saved.floor; s.act = getAct(s).id; s.phase = saved.phase
+    s.version = 3; s.floor = saved.floor; s.act = getAct(s).id; s.phase = saved.phase
     s.hp = Math.floor(saved.hp); s.maxHp = Math.floor(saved.maxHp); s.gold = Math.floor(saved.gold)
     s.rng = Number.isInteger(saved.rng) ? saved.rng >>> 0 : seedNumber(s.seed)
     s.turn = Number.isInteger(saved.turn) && saved.turn > 0 ? saved.turn : 1
     s.block = Number.isFinite(saved.block) ? Math.max(0, Math.floor(saved.block)) : 0
     s.statuses = cleanStatuses(saved.statuses)
-    s.relics = Array.isArray(saved.relics) ? [...new Set(saved.relics.filter(id => Object.hasOwn(RELICS, id)))] : ['immortalSpirit']
-    if (!s.relics.includes('immortalSpirit')) s.relics.unshift('immortalSpirit')
+    s.powers = Object.fromEntries(Object.keys(emptyPowers()).map(key => [key, Number.isFinite(saved.powers?.[key]) ? Math.max(0, Math.min(10000, saved.powers[key])) : 0]))
+    s.turnStats = Object.fromEntries(Object.entries(emptyTurnStats()).map(([key, fallback]) => [key, typeof fallback === 'boolean' ? Boolean(saved.turnStats?.[key]) : Number.isFinite(saved.turnStats?.[key]) ? Math.max(0, Math.floor(saved.turnStats[key])) : 0]))
+    const starterRelic = getClass(s).startingRelic
+    s.relics = Array.isArray(saved.relics) ? [...new Set(saved.relics.filter(id => Object.hasOwn(RELICS, id) && (!RELICS[id].starting || id === starterRelic)))] : [starterRelic]
+    if (!s.relics.includes(starterRelic)) s.relics.unshift(starterRelic)
     for (const key of Object.keys(s.stats)) s.stats[key] = Number.isFinite(saved.stats?.[key]) ? Math.max(0, Math.floor(saved.stats[key])) : 0
     const clearedAtThisFloor = s.floor % 10 === 0 && !['battle', 'defeat'].includes(s.phase) ? 1 : 0
     s.stats.actsCleared = Math.min(3, Math.max(s.stats.actsCleared, Math.floor((s.floor - 1) / 10) + clearedAtThisFloor))
@@ -385,11 +443,11 @@ export function migrateRun(saved) {
     s.log = Array.isArray(saved.log) ? saved.log.filter(line => typeof line === 'string').slice(-40) : []
     s.effectCount = Number.isInteger(saved.effectCount) && saved.effectCount >= 0 ? saved.effectCount : 0
     s.lastEffect = null
-    s.rewardCards = Array.isArray(saved.rewardCards) ? [...new Set(saved.rewardCards.filter(id => Object.hasOwn(CARDS, id)))].slice(0, 3) : []
+    s.rewardCards = Array.isArray(saved.rewardCards) ? [...new Set(saved.rewardCards.filter(id => allowedCards.has(id)))].slice(0, 3) : []
     s.rewardGold = Number.isFinite(saved.rewardGold) ? Math.max(0, Math.floor(saved.rewardGold)) : 0
     s.rewardUpgraded = Boolean(saved.rewardUpgraded)
-    s.relicChoices = Array.isArray(saved.relicChoices) ? [...new Set(saved.relicChoices.filter(id => Object.hasOwn(RELICS, id) && !s.relics.includes(id)))].slice(0, 3) : []
-    s.shopItems = Array.isArray(saved.shopItems) ? saved.shopItems.filter(i => i && Object.hasOwn(CARDS, i.cardId) && Number.isFinite(i.price) && i.price > 0).slice(0, 3).map(i => ({ cardId: i.cardId, price: Math.floor(i.price), sold: Boolean(i.sold) })) : []
+    s.relicChoices = Array.isArray(saved.relicChoices) ? [...new Set(saved.relicChoices.filter(id => Object.hasOwn(RELICS, id) && !RELICS[id].starting && !s.relics.includes(id)))].slice(0, 3) : []
+    s.shopItems = Array.isArray(saved.shopItems) ? saved.shopItems.filter(i => i && allowedCards.has(i.cardId) && Number.isFinite(i.price) && i.price > 0).slice(0, 3).map(i => ({ cardId: i.cardId, price: Math.floor(i.price), sold: Boolean(i.sold) })) : []
     const pileUids = new Set()
     for (const pile of ['hand', 'drawPile', 'discard', 'exhaust']) {
       s[pile] = Array.isArray(saved[pile]) ? saved[pile].map(cleanCard) : []
@@ -412,7 +470,7 @@ export function migrateRun(saved) {
     if (s.phase === 'reward' && !s.rewardCards.length) return null
     if (s.phase === 'relic' && (![10, 20].includes(s.floor) || s.relicChoices.length !== 3)) return null
     if (s.phase === 'event') s.event = eventChoices(s)
-    if (s.phase === 'victory' && saved.version === 2 && s.floor !== MAX_FLOORS) return null
+    if (s.phase === 'victory' && saved.version >= 2 && s.floor !== MAX_FLOORS) return null
     const usedIds = [...s.deck, ...s.enemies].map(item => Number(item.uid.match(/(\d+)$/)?.[1]) || 0)
     s.nextUid = Math.max(Number.isInteger(saved.nextUid) ? saved.nextUid : 1, ...usedIds.map(id => id + 1))
     if (saved.version === 1 && saved.phase === 'victory') {
@@ -426,7 +484,7 @@ export function migrateRun(saved) {
 export function gameReducer(state, action) {
   if (!state) return createRun()
   if (!action || typeof action.type !== 'string') return state
-  if (action.type === 'RESTART') return createRun(action.seed)
+  if (action.type === 'RESTART') return createRun(action.seed, action.classId || state.classId || 'hanuman')
   // Keep JSON persistence compatible across browsers; no Maps, Sets, or functions.
   const s = JSON.parse(JSON.stringify(state))
   if (action.type === 'PLAY_CARD') {
@@ -437,46 +495,78 @@ export function gameReducer(state, action) {
     let target = typeof action.target === 'number' ? s.enemies[action.target] : s.enemies.find(e => e.uid === action.target)
     if (action.target == null) target = living[0]
     if (c.target === 'enemy' && (!target || target.hp <= 0)) return state
-    s.hand.splice(action.index, 1); s.energy -= c.cost; s.stats.cardsPlayed += 1
-    let total = 0; let blocked = 0
+    s.hand.splice(action.index, 1); s.energy -= c.cost; s.stats.cardsPlayed += 1; s.turnStats.cardsPlayed += 1
+    const isAttack = c.type === 'attack'; const heroId = getClass(s).id
+    const priorPowers = { ...s.powers }; const passives = []
+    let total = 0; let blocked = 0; let precision = 0; let passiveDraw = 0; let passiveEnergy = 0
     const damageByTarget = []
-    const targets = c.target === 'all' ? living : target ? [target] : []
-    if (c.damage) {
+    const targets = c.target === 'all' ? living : c.target === 'enemy' && target ? [target] : []
+    if (isAttack) {
+      s.turnStats.attacks += 1
+      if (heroId === 'rama' && !s.turnStats.ramaPrecisionUsed) { precision = 3; s.turnStats.ramaPrecisionUsed = true; passives.push('rama') }
+      if (heroId === 'hanuman' && s.turnStats.attacks === 3 && !s.turnStats.hanumanEnergyGranted) {
+        passiveEnergy = 1; s.turnStats.hanumanEnergyGranted = true; passives.push('hanuman')
+        log(s, 'Hanuman’s third attack restores 1 Energy.')
+      }
+      const blockDamage = Math.floor(s.block * (c.damagePerBlock || 0))
       for (const enemy of targets) {
         let enemyDamage = 0
+        const conditionBonus = (enemy.statuses.poison > 0 ? c.bonusVsBurn || 0 : 0) + (enemy.statuses.weak > 0 ? c.bonusVsWeak || 0 : 0)
+        const baseDamage = (c.damage || 0) + blockDamage + priorPowers.nextAttack + precision + conditionBonus
         for (let hit = 0; hit < (c.hits || 1) && enemy.hp > 0; hit++) {
           const priorBlock = enemy.block
-          enemyDamage += hurt(enemy, damageValue(c.damage, s.statuses, enemy.statuses))
+          enemyDamage += hurt(enemy, damageValue(baseDamage, s.statuses, enemy.statuses), Boolean(c.armorPiercing))
           blocked += priorBlock - enemy.block
         }
         total += enemyDamage
         damageByTarget.push({ uid: enemy.uid, amount: enemyDamage })
       }
+      s.powers.nextAttack = 0
       s.stats.damageDealt += total
     }
-    if (c.block) s.block += c.block
+    if (c.type === 'skill') {
+      s.turnStats.skills += 1
+      if (heroId === 'aphai' && !s.turnStats.aphaiEchoUsed) { passiveDraw = 1; s.turnStats.aphaiEchoUsed = true; passives.push('aphai') }
+    }
+    const blockGained = (c.block ? Math.max(0, c.block + priorPowers.dexterity) : 0) + (isAttack ? priorPowers.blockOnAttack : 0)
+    s.block += blockGained
     if (c.strength) s.statuses.strength += c.strength
-    if (c.energy) s.energy += c.energy
-    const restored = c.heal ? Math.min(s.maxHp - s.hp, c.heal) : 0
+    s.energy += (c.energy || 0) + passiveEnergy
+    const siphoned = c.lifesteal ? Math.floor(total * Math.max(0, Math.min(1, c.lifesteal === true ? 1 : c.lifesteal))) : 0
+    const restored = Math.min(s.maxHp - s.hp, (c.heal || 0) + siphoned)
     if (restored) s.hp += restored
+    let burnApplied = (c.poison || 0) + (isAttack ? priorPowers.burnOnAttack : 0)
+    if (burnApplied > 0 && targets.some(enemy => enemy.hp > 0) && heroId === 'phaen' && !s.turnStats.phaenEmberUsed) {
+      burnApplied += 2; s.turnStats.phaenEmberUsed = true; passives.push('phaen')
+    }
     for (const enemy of targets) {
       if (enemy.hp <= 0) continue
       if (c.weak) enemy.statuses.weak += c.weak
       if (c.vulnerable) enemy.statuses.vulnerable += c.vulnerable
-      if (c.poison) enemy.statuses.poison += c.poison
+      if (burnApplied) enemy.statuses.poison += burnApplied
     }
-    if (c.draw) draw(s, c.draw)
+    for (const key of Object.keys(emptyPowers())) if (c[key]) s.powers[key] += c[key]
+    const cardsBeforeDraw = s.hand.length
+    draw(s, (c.draw || 0) + passiveDraw + (isAttack ? priorPowers.drawOnAttack : 0))
+    const drawn = s.hand.length - cardsBeforeDraw
     // A card is in play while resolving: it cannot draw itself from discard.
     ;(c.exhaust ? s.exhaust : s.discard).push(ownedCard)
-    log(s, `${c.name}${total ? ` deals ${total} damage` : c.block ? ` grants ${c.block} Block` : c.heal ? ` restores ${c.heal} HP` : ' played'}.`)
+    log(s, `${c.name}${total ? ` deals ${total} damage` : blockGained ? ` grants ${blockGained} Block` : restored ? ` restores ${restored} HP` : ' played'}.`)
     finishBattle(s)
-    effect(s, c.damage ? 'attack' : c.block ? 'block' : c.heal ? 'heal' : 'power', c.damage ? total : c.block || restored || c.strength || 0, c.target === 'self' ? 'player' : target?.uid ?? null, c.id, damageByTarget, { hits: c.hits || 1, blocked, outcome: s.phase, heal: restored, block: c.block || 0 })
+    effect(s, isAttack ? 'attack' : blockGained ? 'block' : c.heal ? 'heal' : 'power', isAttack ? total : blockGained || restored || c.strength || 0, c.target === 'self' ? 'player' : target?.uid ?? null, c.id, damageByTarget, { hits: c.hits || 1, blocked, outcome: s.phase, heal: restored, block: blockGained, drawn, burn: burnApplied, energyGained: (c.energy || 0) + passiveEnergy, passives })
     return s
   }
 
   if (action.type === 'END_TURN') {
     if (s.phase !== 'battle') return state
-    s.discard.push(...s.hand); s.hand = []
+    const retained = []
+    for (const owned of s.hand) {
+      const definition = getCard(owned)
+      if (definition.ethereal) s.exhaust.push(owned)
+      else if (definition.retain) retained.push(owned)
+      else s.discard.push(owned)
+    }
+    s.hand = retained
     // Existing debuffs expire after the player's turn. Fresh enemy debuffs
     // below keep their full duration for the following player turns.
     if (s.statuses.weak > 0) s.statuses.weak -= 1
@@ -521,7 +611,8 @@ export function gameReducer(state, action) {
       enemy.intentIndex += 1
     }
     if (priorVulnerable > 0) s.statuses.vulnerable = Math.max(0, s.statuses.vulnerable - 1)
-    s.turn += 1; s.block = hasRelic(s, 'moonMirror') ? 3 : 0; s.energy = s.maxEnergy; draw(s, 5 + (hasRelic(s, 'windBell') ? 1 : 0))
+    const carriedBlock = getClass(s).id === 'phisuea' ? Math.min(6, s.block) : 0
+    s.turn += 1; s.turnStats = emptyTurnStats(); s.block = carriedBlock + (hasRelic(s, 'moonMirror') ? 3 : 0); s.energy = s.maxEnergy; draw(s, 5 + (hasRelic(s, 'windBell') ? 1 : 0))
     log(s, `Turn ${s.turn}. Energy restored.`)
     recordEnemyTurn()
     return s
@@ -553,7 +644,7 @@ export function gameReducer(state, action) {
     if (['battle', 'elite', 'boss'].includes(chosen.type)) beginBattle(s, chosen.type)
     else {
       s.phase = chosen.type; log(s, `Floor ${s.floor}: ${chosen.name}.`)
-      if (chosen.type === 'shop') s.shopItems = shuffle(s, rewardPool).slice(0, 3).map(cardId => ({ cardId, price: CARDS[cardId].rarity === 'rare' ? 70 : CARDS[cardId].rarity === 'uncommon' ? 45 : 30, sold: false }))
+      if (chosen.type === 'shop') s.shopItems = shuffle(s, rewardPool(s)).slice(0, 3).map(cardId => ({ cardId, price: CARDS[cardId].rarity === 'rare' ? 70 : CARDS[cardId].rarity === 'uncommon' ? 45 : 30, sold: false }))
       if (chosen.type === 'event') s.event = eventChoices(s)
       effect(s, chosen.type)
     }
