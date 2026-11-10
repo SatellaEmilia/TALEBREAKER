@@ -1,4 +1,4 @@
-# WANAKHADI pixel character assets
+# TALEBREAKERS pixel character assets
 
 Created on 2026-11-10 with the built-in `image_gen` tool. These are AI-generated native pixel-art assets inspired by Thai fantasy imagery. No API fallback was used.
 

@@ -10,7 +10,7 @@ import "./combat-guide.css";
 import "./reading.css";
 
 export const metadata: Metadata = {
-  title: "WANAKHADI — Legends Reawakened",
+  title: "TALEBREAKERS — Legends Reawakened",
   description: "Five Thai literary legends, 150 original cards, branching routes, relics and potions. A pixel art deck-building odyssey across thirty floors. No login needed.",
   icons: {
     icon: "/favicon.svg",

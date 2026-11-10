@@ -1,4 +1,4 @@
-# WANAKHADI · Legends Reawakened
+# TALEBREAKERS · Legends Reawakened
 
 A browser roguelike deck-building game inspired by วรรณคดีไทย. Choose from five playable legends in an original fantasy adventure across Himmapan, the Sea of Illusions, and the golden citadel of Lanka. Play directly without an account, with English and Thai interfaces and AI-generated 16-bit pixel art.
 

@@ -1,4 +1,4 @@
-# WANAKHADI original art
+# TALEBREAKERS original art
 
 Generated with the built-in image_gen tool on 2026-11-10. Original fantasy illustrations inspired by Thai literature and traditional Thai ornament. Source outputs were copied from the Codex generated_images directory; originals retained. No image transformations were applied.
 
