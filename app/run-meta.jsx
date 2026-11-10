@@ -49,7 +49,6 @@ export function GameMenu({ lang, state, hasProgress, history = [], onContinue, o
       <div className="legend-menu-actions">
         <div className="menu-title-block">
           <span className="menu-title-ornament" aria-hidden="true">◆ ━━━━━ ◆ ━━━━━ ◆</span>
-          <p className="menu-native-title" lang="th">วรรณคดี</p>
           <h1 id="wanakhadi-menu-title">TALEBREAKERS</h1>
           <p className="menu-subtitle">{t('LEGENDS REAWAKENED', 'ปลุกตำนานบทใหม่')}</p>
           <p className="menu-introduction">{t('Choose your legend. Forge your deck. Follow a new path through the stories of Thailand.', 'เลือกตัวละคร สร้างสำรับวิชา และออกเดินทางบนเส้นทางใหม่ในโลกแห่งวรรณคดีไทย')}</p>
