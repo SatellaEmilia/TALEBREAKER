@@ -1,0 +1,7 @@
+# Pixel card atlas
+
+Generated with the built-in image generation tool. Runtime atlas: `cards.png` at 192 × 192 pixels, four 96 × 96 cells. Nearest-neighbor size normalization only; generated original retained in `source/cards.png`.
+
+## Final prompt
+
+Use case: stylized-concept. Asset type: pixel art ability icon atlas for a Thai literary fantasy turn-based card game. Create ONE exact 2x2 grid atlas, square image, four equal square cells edge-to-edge. Every cell is a complete independent cropped illustration with no borders, labels, letters, text, gutters or watermarks. Top-left: diagonal golden staff slash with red-gold crescent trails over deep burgundy. Top-right: bright turquoise sacred Thai shield amulet with tiny brass ornament on deep jade. Bottom-left: white cloud spirals and a white monkey warrior silhouette leaping over dark indigo sky, pale cyan wind. Bottom-right: brilliant orange lotus flame and magical golden music wisps above dark purple. Cohesive authentic 16-bit SNES-era pixel art made of square pixel clusters; graphic clear silhouettes, restrained 24-color game palette, chunky stepped highlights, deliberate 1-pixel outlines, sparse checkerboard dithering. Render as if each cell has native 96x96 pixels enlarged 6x with nearest-neighbor, no anti-aliasing, no smooth gradients, no painterly brush marks, no blur, no 3D rendering. Icon details large and readable in narrow card windows. Fill each cell, maintain exact grid.

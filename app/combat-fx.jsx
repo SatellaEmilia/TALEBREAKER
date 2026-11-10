@@ -78,67 +78,110 @@ function buildEffect(event, width, height, reduced) {
   return particles;
 }
 
-function drawParticle(ctx, p, age) {
+// Every primitive is rasterized onto integer bitmap cells. The bitmap is enlarged
+// four times by CSS, so an impact never turns into a smooth vector or blurred glow.
+function drawParticle(ctx, p, age, sx, sy) {
   const f = Math.min(1, age / p.life);
   const s = age / 1000;
-  const fade = Math.sin(Math.PI * Math.min(1, f * 1.05));
-  ctx.globalAlpha = Math.max(0, fade) * (p.reduced ? .45 : .9);
-  ctx.strokeStyle = p.color;
+  const alpha = value => { ctx.globalAlpha = Math.max(0, Math.min(1, Math.ceil(value * 4) / 4)); };
+  const block = (x, y, width = 4, height = width) => {
+    ctx.fillRect(Math.round(x * sx), Math.round(y * sy), Math.max(1, Math.round(width * sx)), Math.max(1, Math.round(height * sy)));
+  };
+  const line = (x0, y0, x1, y1, width = 4) => {
+    let x = Math.round(x0 * sx), y = Math.round(y0 * sy);
+    const endX = Math.round(x1 * sx), endY = Math.round(y1 * sy);
+    const dx = Math.abs(endX - x), dy = -Math.abs(endY - y);
+    const directionX = x < endX ? 1 : -1, directionY = y < endY ? 1 : -1;
+    const size = Math.max(1, Math.round(width * sx));
+    let error = dx + dy;
+    // A Bresenham stair preserves a one-cell edge at every direction.
+    for (let step = 0; step < 1024; step += 1) {
+      ctx.fillRect(x, y, size, size);
+      if (x === endX && y === endY) break;
+      const twice = error * 2;
+      if (twice >= dy) { error += dy; x += directionX; }
+      if (twice <= dx) { error += dx; y += directionY; }
+    }
+  };
+  const ring = (x, y, radius, flatten = 1, segments = 40, dashed = false) => {
+    for (let i = 0; i < segments; i += 1) {
+      if (dashed && i % 3 === 0) continue;
+      const a = i / segments * TAU, b = (i + 1) / segments * TAU;
+      line(x + Math.cos(a) * radius, y + Math.sin(a) * radius * flatten, x + Math.cos(b) * radius, y + Math.sin(b) * radius * flatten);
+    }
+  };
+  alpha(Math.sin(Math.PI * Math.min(1, f * 1.05)) * (p.reduced ? .4 : 1));
   ctx.fillStyle = p.color;
-  ctx.lineCap = 'round';
   if (p.type === 'spark' || p.type === 'mote' || p.type === 'petal') {
     const x = p.x + (p.vx || 0) * s;
     const y = p.y + (p.vy || 0) * s + (p.gravity || 0) * s * s * .5;
-    const size = p.size * (1 - f * .5);
     if (p.type === 'spark') {
-      ctx.lineWidth = Math.max(.6, size * (1 - f));
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p.vx * .04 * (1 - f), y - p.vy * .04 * (1 - f)); ctx.stroke();
+      line(x, y, x - p.vx * .04 * (1 - f), y - p.vy * .04 * (1 - f));
+      if (f < .35) { ctx.fillStyle = '#fff1bf'; block(x, y); }
     } else if (p.type === 'petal') {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(p.rotation + p.spin * s); ctx.scale(1, Math.max(.15, Math.abs(Math.cos(s * 4 + p.rotation))));
-      ctx.beginPath(); ctx.moveTo(-size, 0); ctx.quadraticCurveTo(0, -size, size, 0); ctx.quadraticCurveTo(0, size, -size, 0); ctx.fill(); ctx.restore();
+      const flip = Math.max(1, Math.round(Math.abs(Math.cos(s * 5 + p.rotation)) * 2));
+      block(x, y, flip * 4, p.size > 3 ? 8 : 4);
+      if (p.size > 3) { ctx.fillStyle = '#9b6a3e'; block(x + flip * 4, y + 4); }
     } else {
-      ctx.beginPath(); ctx.arc(x + Math.sin(s * 4 + p.x) * (p.flame ? 7 : 2), y, Math.max(.3, size), 0, TAU); ctx.fill();
-      if (p.star) { ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke(); }
+      const driftX = x + Math.sin(s * 4 + p.x) * (p.flame ? 8 : 2);
+      block(driftX, y, p.size > 3 ? 8 : 4);
+      if (p.star) { block(driftX - 4, y, 12, 4); block(driftX, y - 4, 4, 12); ctx.fillStyle = '#f4f3bc'; block(driftX, y); }
+      if (p.flame && p.size > 3) { ctx.fillStyle = '#ffe29b'; block(driftX, y + 4); }
     }
   } else if (p.type === 'projectile') {
     const q = easeOut(f);
     const x = p.x + (p.tx - p.x) * q;
-    const y = p.y + (p.ty - p.y) * q - Math.sin(f * Math.PI) * 22;
+    const y = p.y + (p.ty - p.y) * q - Math.sin(f * Math.PI) * 20;
     const tail = .18 * (1 - f * .3);
     const tx = p.x + (p.tx - p.x) * Math.max(0, q - tail);
     const ty = p.y + (p.ty - p.y) * Math.max(0, q - tail);
-    const gradient = ctx.createLinearGradient(tx, ty, x, y);
-    gradient.addColorStop(0, 'transparent'); gradient.addColorStop(.7, p.color); gradient.addColorStop(1, '#fff8dc');
-    ctx.strokeStyle = gradient; ctx.lineWidth = p.width; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
-    ctx.lineWidth = 1; ctx.globalAlpha *= .45; ctx.beginPath(); ctx.moveTo(tx - 10, ty + 5); ctx.lineTo(x - 8, y + 5); ctx.stroke();
+    alpha(.75); line(tx, ty, x, y, p.width > 4 ? 8 : 4);
+    ctx.fillStyle = '#fff1bf'; alpha(1); block(x - 4, y - 4, 8, 8);
+    ctx.fillStyle = p.color; alpha(.5); line(tx - 12, ty + 8, x - 12, y + 8);
   } else if (p.type === 'arc') {
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rotation + (p.wind ? f * 1.4 : f * .2));
-    const r = p.radius * (.65 + easeOut(f) * .35);
+    const rotation = p.rotation + (p.wind ? f * 1.4 : f * .2);
+    const cosine = Math.cos(rotation), sine = Math.sin(rotation);
+    const radius = p.radius * (.65 + easeOut(f) * .35);
     const sweep = Math.min(1, f * 4);
-    const arc = () => { ctx.beginPath(); ctx.moveTo(-r, r * .35); ctx.bezierCurveTo(-r * .6, -r * .75, r * .6, -r * .75, r * sweep, r * .13); };
-    ctx.globalAlpha = (1 - f) * .19; ctx.lineWidth = p.width * 5; arc(); ctx.stroke();
-    ctx.globalAlpha = (1 - f) * .9; ctx.lineWidth = p.width * (1 - f * .6); arc(); ctx.stroke();
-    ctx.strokeStyle = '#fff8e5'; ctx.globalAlpha = (1 - f) * .8; ctx.lineWidth = .8; arc(); ctx.stroke(); ctx.restore();
+    const point = progress => {
+      const one = 1 - progress;
+      const x = radius * (-(one ** 3) - 1.8 * one * one * progress + 1.8 * one * progress * progress + sweep * progress ** 3);
+      const y = radius * (.35 * one ** 3 - 2.25 * one * one * progress - 2.25 * one * progress * progress + .13 * progress ** 3);
+      return { x: p.x + x * cosine - y * sine, y: p.y + x * sine + y * cosine };
+    };
+    alpha(1 - f);
+    for (let i = 0; i < 24; i += 1) {
+      const a = point(i / 24), b = point((i + 1) / 24);
+      ctx.fillStyle = i > 15 ? '#fff1bf' : p.color;
+      line(a.x, a.y, b.x, b.y, p.width > 3 && i > 5 && i < 20 ? 8 : 4);
+    }
   } else if (p.type === 'ring') {
-    const r = p.radius * (p.reduced ? .9 : .25 + easeOut(f) * .75);
-    ctx.globalAlpha = (1 - f) * .6;
-    ctx.lineWidth = p.width || 1.2;
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * (p.flatten || 1), 0, 0, TAU); ctx.stroke();
-    if (!p.reduced) { ctx.globalAlpha *= .35; ctx.lineWidth = 5; ctx.stroke(); }
+    const radius = p.radius * (p.reduced ? .9 : .25 + easeOut(f) * .75);
+    alpha((1 - f) * .75);
+    ring(p.x, p.y, radius, p.flatten || 1, 44);
+    if (!p.reduced && f < .5) { alpha(.25); ring(p.x, p.y, Math.max(4, radius - 8), p.flatten || 1, 36, true); }
   } else if (p.type === 'star') {
-    const r = p.radius * (.2 + easeOut(f));
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle - .5); ctx.globalAlpha = (1 - f) ** 2; ctx.fillStyle = '#fff1d0';
-    ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(-3, -3); ctx.lineTo(0, -r * .6); ctx.lineTo(3, -3); ctx.lineTo(r, 0); ctx.lineTo(3, 3); ctx.lineTo(0, r * .6); ctx.lineTo(-3, 3); ctx.closePath(); ctx.fill(); ctx.restore();
+    const radius = p.radius * (.2 + easeOut(f));
+    alpha((1 - f) ** 2); ctx.fillStyle = '#fff1bf';
+    const angle = p.angle - .5;
+    for (let i = 0; i < 4; i += 1) {
+      const a = angle + i * Math.PI / 2;
+      const r = i % 2 ? radius * .6 : radius;
+      line(p.x, p.y, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
+    }
+    block(p.x - 4, p.y - 4, 12, 12);
   } else if (p.type === 'ward') {
-    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, p.healing ? .55 : 1); ctx.rotate(f * .45);
-    const r = p.radius * (.82 + easeOut(f) * .18);
-    ctx.globalAlpha = Math.sin(f * Math.PI) * .62; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r * .86, 0, TAU); ctx.stroke();
-    ctx.setLineDash([3, 8]); ctx.beginPath(); ctx.arc(0, 0, r * .73, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    const glyphs = ['๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘'];
-    ctx.font = `${Math.max(10, r * .16)}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let i = 0; i < 8; i += 1) { const a = i * TAU / 8; ctx.save(); ctx.translate(Math.cos(a) * r * .92, Math.sin(a) * r * .92); ctx.rotate(a + Math.PI / 2); ctx.fillText(glyphs[i], 0, 0); ctx.restore(); }
-    ctx.restore();
+    const radius = p.radius * (.82 + easeOut(f) * .18);
+    const flatten = p.healing ? .55 : 1;
+    alpha(Math.sin(f * Math.PI) * .75);
+    ring(p.x, p.y, radius, flatten, 40);
+    ring(p.x, p.y, radius * .78, flatten, 32, true);
+    for (let i = 0; i < 8; i += 1) {
+      const a = i / 8 * TAU + Math.floor(f * 4) * .05;
+      const x = p.x + Math.cos(a) * radius * .9, y = p.y + Math.sin(a) * radius * .9 * flatten;
+      block(x - 4, y, 12, 4); block(x, y - 4, 4, 12);
+      if (i % 2 === 0) { ctx.fillStyle = '#eef1b5'; block(x, y); ctx.fillStyle = p.color; }
+    }
   }
 }
 
@@ -154,20 +197,22 @@ export default function CombatFX({ event, reducedMotion = false }) {
     const engine = { particles: [], raf: 0, width: 0, height: 0, alive: true };
     runtime.current = engine;
     function resize() {
-      const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+      // Deliberately low resolution: one bitmap cell occupies roughly four CSS pixels.
       engine.width = innerWidth; engine.height = innerHeight;
-      canvas.width = Math.round(engine.width * dpr); canvas.height = Math.round(engine.height * dpr);
+      canvas.width = Math.max(1, Math.ceil(engine.width / 4)); canvas.height = Math.max(1, Math.ceil(engine.height / 4));
+      engine.sx = canvas.width / engine.width; engine.sy = canvas.height / engine.height;
       canvas.style.width = `${engine.width}px`; canvas.style.height = `${engine.height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.imageSmoothingEnabled = false;
     }
     function frame(now) {
       if (!engine.alive) return;
-      ctx.clearRect(0, 0, engine.width, engine.height);
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = 'source-over';
       engine.particles = engine.particles.filter(p => now - p.born - p.delay < p.life);
       for (const particle of engine.particles) {
         const age = now - particle.born - particle.delay;
-        if (age >= 0) drawParticle(ctx, particle, age);
+        if (age >= 0) drawParticle(ctx, particle, age, engine.sx, engine.sy);
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       engine.raf = engine.particles.length ? requestAnimationFrame(frame) : 0;
@@ -185,7 +230,7 @@ export default function CombatFX({ event, reducedMotion = false }) {
       cancelAnimationFrame(engine.raf);
       removeEventListener('resize', resize);
       engine.particles.length = 0;
-      ctx.clearRect(0, 0, engine.width, engine.height);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       runtime.current = null;
       seenEvent.current = null;
     };
@@ -199,5 +244,5 @@ export default function CombatFX({ event, reducedMotion = false }) {
     for (const impact of impacts) runtime.current.emit({ ...event, ...impact }, reduced);
   }, [event, reducedMotion]);
 
-  return <canvas ref={canvasRef} className="combat-fx-canvas" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="combat-fx-canvas pixel-fx-canvas" aria-hidden="true" style={{ imageRendering: 'pixelated' }} />;
 }

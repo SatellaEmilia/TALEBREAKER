@@ -17,7 +17,7 @@ async function tween(element, frames, options) {
   let animation;
   let fallback;
   try {
-    animation = element.animate(frames, { easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'none', ...options });
+    animation = element.animate(frames, { fill: 'none', ...options, easing: 'steps(8, end)' });
     await Promise.race([animation.finished.catch(() => {}), new Promise(resolve => { fallback = setTimeout(resolve, (options.duration || 0) + (options.delay || 0) + 100); })]);
   } catch { /* A removed node or an older browser still completes the game action. */ }
   finally { clearTimeout(fallback); try { animation?.cancel(); } catch {} }
@@ -112,26 +112,26 @@ export async function animateAttack({ attacker, target, kind = 'slash', onImpact
     const t = target?.getBoundingClientRect?.();
     const direction = t ? Math.sign(t.left + t.width / 2 - a.left - a.width / 2) || (enemy ? -1 : 1) : enemy ? -1 : 1;
     const b = baseTransform(attacker);
-    const distance = Math.min(heavy ? 82 : 66, Math.max(30, (t ? Math.abs(t.left - a.left) : 250) * .19));
+    const distance = Math.round(Math.min(heavy ? 82 : 66, Math.max(30, (t ? Math.abs(t.left - a.left) : 250) * .19)) / 4) * 4;
     impactTimer = setTimeout(() => {
       commit();
       if (connected(target)) {
         const tb = baseTransform(target);
         void tween(target, [
           { transform: `${tb} translateX(0)`, filter: 'brightness(1)' },
-          { transform: `${tb} translateX(${direction * (heavy ? 19 : 11)}px) rotate(${direction * 3}deg)`, filter: 'brightness(1.65) sepia(.15)', offset: .18 },
+          { transform: `${tb} translateX(${direction * (heavy ? 20 : 12)}px)`, filter: 'brightness(1.65)', offset: .18 },
           { transform: `${tb} translateX(${-direction * 4}px)`, filter: 'brightness(1)', offset: .52 },
           { transform: `${tb} translateX(0)`, filter: 'brightness(1)' },
         ], { duration: heavy ? 420 : 340, easing: 'ease-out' });
       }
     }, impactAt);
     await tween(attacker, [
-      { transform: `${b} translate3d(0,0,0) rotate(0)`, filter: 'brightness(1)', offset: 0 },
-      { transform: `${b} translate3d(${-direction * 14}px,4px,0) rotate(${-direction * 4}deg) scale(.98)`, filter: 'brightness(1.05)', offset: .22 },
-      { transform: `${b} translate3d(${direction * distance}px,-9px,0) rotate(${direction * 6}deg) scale(1.045)`, filter: `brightness(${heavy ? 1.4 : 1.18})`, offset: impactAt / duration },
-      { transform: `${b} translate3d(${direction * distance * .83}px,-5px,0) rotate(${direction * 3}deg)`, filter: 'brightness(1.05)', offset: .5 },
-      { transform: `${b} translate3d(${direction * 8}px,0,0) rotate(${-direction}deg)`, filter: 'brightness(1)', offset: .79 },
-      { transform: `${b} translate3d(0,0,0) rotate(0)`, filter: 'brightness(1)', offset: 1 },
+      { transform: `${b} translate3d(0,0,0)`, filter: 'brightness(1)', offset: 0 },
+      { transform: `${b} translate3d(${-direction * 12}px,4px,0)`, filter: 'brightness(1.05)', offset: .22 },
+      { transform: `${b} translate3d(${direction * distance}px,-8px,0)`, filter: `brightness(${heavy ? 1.4 : 1.18})`, offset: impactAt / duration },
+      { transform: `${b} translate3d(${Math.round(direction * distance * .8 / 4) * 4}px,-4px,0)`, filter: 'brightness(1.05)', offset: .5 },
+      { transform: `${b} translate3d(${direction * 8}px,0,0)`, filter: 'brightness(1)', offset: .79 },
+      { transform: `${b} translate3d(0,0,0)`, filter: 'brightness(1)', offset: 1 },
     ], { duration });
   } finally {
     clearTimeout(impactTimer);
@@ -149,9 +149,9 @@ export async function animateSkill({ actor, kind = 'block', onImpact, onComplete
     const b = baseTransform(actor);
     impactTimer = setTimeout(commit, 170);
     await tween(actor, [
-      { transform: `${b} translateY(0) scale(1)`, filter: 'brightness(1)' },
-      { transform: `${b} translateY(-6px) scale(1.025)`, filter: kind === 'heal' ? 'brightness(1.25) drop-shadow(0 0 15px #99d9a0)' : 'brightness(1.3) drop-shadow(0 0 14px #d9bf78)', offset: .42 },
-      { transform: `${b} translateY(0) scale(1)`, filter: 'brightness(1)' },
+      { transform: `${b} translateY(0)`, filter: 'brightness(1)' },
+      { transform: `${b} translateY(-8px)`, filter: kind === 'heal' ? 'brightness(1.25)' : 'brightness(1.3)', offset: .42 },
+      { transform: `${b} translateY(0)`, filter: 'brightness(1)' },
     ], { duration: 470 });
   } finally { clearTimeout(impactTimer); commit(); call(onComplete); }
 }

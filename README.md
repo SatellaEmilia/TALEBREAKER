@@ -1,6 +1,6 @@
 # WANAKHADI · Legends Reawakened
 
-A browser roguelike deck-building game inspired by วรรณคดีไทย. Play as Hanuman in an original fantasy adventure across Himmapan, the Sea of Illusions, and the golden citadel of Lanka. Play directly without an account, with English and Thai interfaces and AI-generated painterly fantasy illustrations.
+A browser roguelike deck-building game inspired by วรรณคดีไทย. Play as Hanuman in an original fantasy adventure across Himmapan, the Sea of Illusions, and the golden citadel of Lanka. Play directly without an account, with English and Thai interfaces and AI-generated 16-bit pixel art.
 
 The campaign has **30 stages across three acts, 30 card techniques, 16 enemy types, and 72 map nodes**. Branching paths lead to battles, elite enemies, local story events, merchants, and camps. The Ancient Rootwarden, Queen Beneath the Tide, and Tenfold King await on stages 10, 20, and 30.
 
@@ -44,6 +44,8 @@ Built with React, Vinext/Vite, CSS, Lucide icons, and Web Audio, with a Cloudfla
 | `app/page.tsx` | Main route |
 | `app/game.jsx` | Game interface, dialogs, controls, and browser save handling |
 | `app/globals.css` | Layout, typography, illustration layers, and visual effects |
+| `app/pixel.css` | Active 16-bit theme, responsive square sprite alignment, and pixel typography |
+| `app/combat-fx.jsx` | Low-resolution canvas particles, stepped slashes, and combat feedback |
 | `src/game/engine.js` | Immutable, seeded, JSON-serializable game rules and card definitions |
 | `src/game/engine.test.js` | Combat, status, progression, reward, shop, camp, and terminal-state tests |
 | `src/game/audio.js` | Synthesized sound effects and mute control |
@@ -53,4 +55,6 @@ Built with React, Vinext/Vite, CSS, Lucide icons, and Web Audio, with a Cloudfla
 
 Hanuman and the wider visual setting draw inspiration from Thai literature and art. This game's storyline, card names, powers, encounters, and combat rules are original fantasy adaptations. The Codex distinguishes that invented material from the literary inspiration.
 
-The illustrations are **AI-generated in a painterly Thai fantasy style**. Generation prompts and asset notes are recorded in [`public/art/prompts.md`](public/art/prompts.md).
+The active illustrations are **AI-generated in a detailed 16-bit Thai fantasy pixel art style**. Runtime backgrounds use a 384 × 216 grid, sprites use equal square atlas cells, and ability illustrations use four 96 × 96 cells. Nearest-neighbor rendering preserves the pixel grid; the UI uses square brass frames, hard shadows, and locally hosted Pixelify Sans. Thai text uses Noto Sans Thai for legibility. Combat effects render on a low-resolution canvas and movement uses discrete frames.
+
+Generation prompts and asset notes are recorded in [`public/art/pixel/`](public/art/pixel/). Generated full-resolution source images remain in its `source/` folder. Previous painterly assets remain available for provenance. Pixelify Sans is distributed under the SIL Open Font License; the license is included in [`public/fonts/pixelify-OFL.txt`](public/fonts/pixelify-OFL.txt).
