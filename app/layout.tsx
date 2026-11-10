@@ -4,10 +4,12 @@ import "./cinematic.css";
 import "./expansion.css";
 import "./pixel.css";
 import "./classes.css";
+import "./roguelike.css";
+import "./menu.css";
 
 export const metadata: Metadata = {
   title: "WANAKHADI — Legends Reawakened",
-  description: "Choose from five Thai literary legends and 150 original cards. Build your deck and battle across thirty pixel art stages.",
+  description: "Five Thai literary legends, 150 original cards, branching routes, relics and potions. A pixel art deck-building odyssey across thirty floors. No login needed.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

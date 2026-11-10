@@ -2,9 +2,9 @@
 
 A browser roguelike deck-building game inspired by วรรณคดีไทย. Choose from five playable legends in an original fantasy adventure across Himmapan, the Sea of Illusions, and the golden citadel of Lanka. Play directly without an account, with English and Thai interfaces and AI-generated 16-bit pixel art.
 
-The campaign has **30 stages across three acts, 150 original card techniques, 16 enemy types, and 72 map nodes**. Branching paths lead to battles, elite enemies, local story events, merchants, and camps. The Ancient Rootwarden, Queen Beneath the Tide, and Tenfold King await on stages 10, 20, and 30.
+The campaign has **30 stages across three acts, 150 original card techniques, 16 enemy types, 23 relics, eight potion types, and 75–84 connected map nodes per seed**. Branching paths lead to battles, elite enemies, local story events, treasure rooms, merchants, and camps. Glowing trails show the legal next rooms; choosing one commits the route. Each act includes a treasure room and a camp before its boss. The Ancient Rootwarden, Queen Beneath the Tide, and Tenfold King await on stages 10, 20, and 30.
 
-Combat starts with three energy per turn, five-card draws, visible enemy intentions, Block, Strength, Weak, Vulnerable, and Burn. Win cards, spend gold, rest, and permanently upgrade techniques during a run. Elite victories offer upgraded cards. Hanuman starts with the Immortal Spirit relic, granting three Block at the beginning of every battle; the other legends begin with their own signature relics. Completing each of the first two acts adds 12 maximum HP, restores health, increases energy per turn, and offers a choice of three relics with real passive effects.
+Combat starts with three energy per turn, five-card draws, visible enemy intentions, Block, Strength, Weak, Vulnerable, and Burn. Win cards, spend gold, rest, and permanently upgrade techniques during a run. Elite victories offer upgraded cards and a guaranteed new relic. Battles can also drop a potion. Carry three potions and use them without spending Energy; healing potions can be used between fights. Merchants sell cards, relics and potions, and offer one paid card removal per visit with an increasing price across visits. Hanuman starts with the Immortal Spirit relic, granting three Block at the beginning of every battle; the other legends begin with their own signature relics. Completing each of the first two acts adds 12 maximum HP, restores health, increases energy per turn, and offers a choice of three relics with real passive effects.
 
 ## Play
 
@@ -14,7 +14,7 @@ Combat starts with three energy per turn, five-card draws, visible enemy intenti
 - Open **The Journey**, **Your Deck**, **The Codex**, or the battle log to inspect your route, techniques, setting, and recent actions.
 - Switch **EN / ไทย** in the header. Toggle sound with the speaker control or in Settings. Sound begins after a user interaction.
 
-Progress, language, and mute preferences save automatically in this browser's local storage. Reloading resumes the run. Settings → **Start a new journey** replaces the current run. Saves remain on the current browser and device. Existing v1 and v2 saves migrate safely to a v3 Hanuman journey. Completed seven-stage saves can continue beyond stage seven with their deck, health, gold, and history preserved. New saves retain class, passive counters, and active combat powers. Starting another class explicitly begins a new journey; inspecting classes does not replace a saved run.
+Progress, language, and mute preferences save automatically in this browser's local storage. Reloading opens a title menu with a preview of the saved run and a Continue action. New journeys offer three difficulty levels, an optional seed and one of three starting blessings. Finished runs and played runs replaced by a new journey are recorded in a local history (last 20), with deck, relics, statistics and seed replay. Settings → **Start a new journey** replaces the current run. Saves remain on the current browser and device. Existing v1, v2 and v3 saves migrate safely to v4 while preserving their existing route layout, class, deck and progress. Completed seven-stage saves can continue beyond stage seven with their deck, health, gold, and history preserved. New saves retain class, passive counters, and active combat powers. Starting another class explicitly begins a new journey; inspecting classes does not replace a saved run.
 
 ## Playable legends and cards
 
@@ -43,7 +43,7 @@ Open the local URL printed by the development server. The portable development p
 
 ```sh
 npm run build
-node --test src/game/engine.test.js
+node --test src/game/engine.test.js src/game/journey.test.js
 npx tsc --noEmit
 ```
 
@@ -62,6 +62,10 @@ Built with React, Vinext/Vite, CSS, Lucide icons, and Web Audio, with a Cloudfla
 | `app/combat-fx.jsx` | Low-resolution canvas particles, stepped slashes, and combat feedback |
 | `app/legend-ui.jsx` | Class selection and searchable card collection |
 | `app/classes.css` | Responsive legend and library presentation |
+| `app/journey-ui.jsx` | Connected route graph, potions, relic shelf, merchant and blessings |
+| `app/run-meta.jsx` | Title/continue menu and run history |
+| `app/roguelike.css`, `app/menu.css` | Responsive route, inventory, seed settings and title presentation |
+| `src/game/journey.js` | Seeded connected route generation with guaranteed act structure |
 | `src/game/class-cards.js` | 120 new original bilingual class techniques |
 | `src/game/engine.js` | Immutable, seeded, JSON-serializable game rules and card definitions |
 | `src/game/engine.test.js` | Combat, status, progression, reward, shop, camp, and terminal-state tests |

@@ -14,7 +14,7 @@ export function cardArtwork(card, activeClass = 'hanuman') {
   return { backgroundImage: `url('/art/pixel/classes/cards-${id}.png')`, backgroundSize: '600% 500%', backgroundPosition: `${index % 6 * 20}% ${Math.floor(index / 6) * 25}%` };
 }
 
-export function LegendRoster({ lang, selected, onSelect, onStart, onBrowse, hasProgress, renderCard }) {
+export function LegendRoster({ lang, selected, onSelect, onStart, onBrowse, hasProgress, renderCard, children }) {
   const t = (en, th) => lang === 'th' ? th : en;
   const hero = getClass(selected);
   const starter = [...new Set(hero.starter || [])];
@@ -32,7 +32,8 @@ export function LegendRoster({ lang, selected, onSelect, onStart, onBrowse, hasP
       <div className="legend-overview"><span className="eyebrow">{t('YOUR LEGEND', 'ตำนานของเจ้า')}</span><h3>{lang === 'th' ? hero.nameTh : hero.name}</h3><p>{lang === 'th' ? hero.descriptionTh : hero.description}</p><div className="legend-stats"><span><Heart size={15} />{hero.hp} {t('HEALTH', 'พลังชีวิต')}</span><span><Zap size={15} />3 {t('ENERGY', 'พลังงาน')}</span></div><div className="legend-passive"><Sparkles size={20} /><p><strong>{t('Signature gift', 'พลังเฉพาะตัว')}</strong>{lang === 'th' ? hero.passiveTh : hero.passive}</p></div><button className="text-button" onClick={() => onBrowse(hero.id)}>{t('Explore this card collection', 'ดูไพ่ของตัวละครนี้')}<ArrowRight size={14} /></button></div>
       <div className="legend-starter"><h4>{t('Starting techniques', 'วิชาเริ่มต้น')}</h4><p>{t('10 cards · four Strikes, four Guards, two signature techniques.', 'ไพ่ 10 ใบ · โจมตี 4 ป้องกัน 4 และวิชาเฉพาะตัว 2 ใบ')}</p><div className="starter-cards">{starter.map(id => <div key={id}>{renderCard({ instance: { id }, lang, compact: true, heroClass: hero.id })}<span className="starter-quantity">×{hero.starter.filter(c => c === id).length}</span></div>)}</div></div>
     </section>
-    <div className="legend-start"><p>{hasProgress ? t('Starting a new journey replaces this browser’s current run.', 'เริ่มการเดินทางใหม่จะแทนที่การเดินทางปัจจุบันในเบราว์เซอร์นี้') : t('Your journey saves automatically on this device. No account needed.', 'บันทึกการเดินทางอัตโนมัติบนอุปกรณ์นี้ ไม่ต้องสมัครบัญชี')}</p><button className="gold-button" onClick={() => onStart(hero.id)}>{t('Begin as', 'เริ่มเล่นเป็น')} {lang === 'th' ? hero.nameTh : hero.name}<ArrowRight size={16} /></button></div>
+    {children}
+    <div className="legend-start"><p>{hasProgress ? t('Starting a new journey replaces this browser’s current run. Finished and played runs stay in your history.', 'เริ่มการเดินทางใหม่จะแทนที่การเดินทางปัจจุบัน บันทึกการเดินทางที่เล่นแล้วเก็บไว้ในประวัติ') : t('Your journey saves automatically on this device. No account needed.', 'บันทึกการเดินทางอัตโนมัติบนอุปกรณ์นี้ ไม่ต้องสมัครบัญชี')}</p><button className="gold-button" onClick={() => onStart(hero.id)}>{t('Begin as', 'เริ่มเล่นเป็น')} {lang === 'th' ? hero.nameTh : hero.name}<ArrowRight size={16} /></button></div>
   </div>;
 }
 

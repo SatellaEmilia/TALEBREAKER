@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ACTS, CARDS, CLASSES, ENEMIES, MAP_NODES, MAX_FLOORS, RELICS, createRun, gameReducer, getAct, getAvailableNodes, getCard, getCardPool, getClass, getIntent, migrateRun } from './engine.js'
+import { ACTS, BOONS, CARDS, CLASSES, DIFFICULTIES, ENEMIES, MAP_NODES, MAX_FLOORS, POTIONS, RELICS, createRun as createCampaignRun, gameReducer, getAct, getAvailableNodes, getCard, getCardPool, getClass, getDifficulty, getIntent, getMapNodes, getPotion, migrateRun } from './engine.js'
+
+// Small rule fixtures use the preserved legacy map so each room can be selected
+// by a fixed ID. The full-campaign controller below uses the production graph.
+const createRun = (...args) => {
+  const s = createCampaignRun(...args)
+  s.routeGraph = null; s.currentNode = 'f1-battle'; s.path = ['f1-battle']
+  return s
+}
 
 const act = (s, type, rest = {}) => gameReducer(s, { type, ...rest })
 const injectedCard = (s, id, upgraded = false) => ({ ...s, energy: 3, hand: [{ uid: 'test-card', id, upgraded }] })
@@ -257,15 +265,15 @@ test('elite rewards are permanently upgraded and invalid floor skips are rejecte
   assert.equal(s.deck.at(-1).upgraded, true)
 })
 
-test('valid v3 saves and unfinished legacy saves normalize without losing owned resources', () => {
+test('valid v4 saves and unfinished legacy saves normalize without losing owned resources', () => {
   const s = createRun(12)
   const restored = migrateRun(JSON.parse(JSON.stringify(s)))
-  assert.equal(restored.version, 3); assert.deepEqual(restored.deck, s.deck)
+  assert.equal(restored.version, 4); assert.deepEqual(restored.deck, s.deck)
   assert.deepEqual(restored.hand, s.hand); assert.deepEqual(restored.enemies, s.enemies)
   assert.equal(restored.gold, s.gold); assert.equal(restored.hp, s.hp)
   const old = { ...structuredClone(s), version: 1 }; delete old.relics; delete old.stats.actsCleared
   const upgraded = migrateRun(old)
-  assert.equal(upgraded.version, 3); assert.equal(upgraded.classId, 'hanuman'); assert.deepEqual(upgraded.deck, s.deck)
+  assert.equal(upgraded.version, 4); assert.equal(upgraded.classId, 'hanuman'); assert.deepEqual(upgraded.deck, s.deck)
   assert.deepEqual(upgraded.relics, ['immortalSpirit'])
   assert.equal(migrateRun(upgraded).floor, 1)
 })
@@ -292,7 +300,7 @@ test('five heroes start with their own health, signature cards, relic, metadata,
   assert.equal(CARDS.strike.classId, 'neutral'); assert.equal(CARDS.guard.classId, 'neutral')
   for (const hero of Object.values(CLASSES)) {
     const s = createRun(16, hero.id)
-    assert.equal(getClass(s).id, hero.id); assert.equal(s.version, 3)
+    assert.equal(getClass(s).id, hero.id); assert.equal(s.version, 4)
     assert.equal(s.hp, hero.hp); assert.equal(s.maxHp, hero.hp)
     assert.deepEqual(s.deck.map(c => c.id), hero.starter)
     assert.deepEqual(s.relics, [hero.startingRelic])
@@ -467,10 +475,241 @@ test('v3 saves preserve hero identity, powers, counters, and resource ownership;
   }
   const old = { ...createRun(1), version: 2 }; delete old.classId; delete old.powers; delete old.turnStats
   const migrated = migrateRun(old)
-  assert.equal(migrated.version, 3); assert.equal(migrated.classId, 'hanuman')
+  assert.equal(migrated.version, 4); assert.equal(migrated.classId, 'hanuman')
   assert.deepEqual(migrated.deck, old.deck); assert.ok(Object.values(migrated.powers).every(n => n === 0))
   const invalid = createRun(1, 'rama'); invalid.deck[0].id = 'emberblade'
   assert.equal(migrateRun(invalid), null)
+})
+
+test('eight potions have a bounded belt; healing works between battles without wasting a full-health dose', () => {
+  assert.equal(Object.keys(POTIONS).length, 8)
+  assert.equal(getPotion('missing'), null)
+  const fresh = createCampaignRun(1)
+  assert.deepEqual(fresh.potions, ['lotusDraught', null, null])
+  assert.equal(act(fresh, 'USE_POTION', { slot: 0 }), fresh)
+  let resting = { ...createRun(1), phase: 'map', hp: 25 }
+  const snapshot = structuredClone(resting)
+  const healed = act(resting, 'USE_POTION', { slot: 0 })
+  assert.deepEqual(resting, snapshot); assert.equal(healed.hp, 45); assert.equal(healed.potions[0], null)
+  assert.equal(healed.stats.potionsUsed, 1); assert.equal(healed.lastEffect.heal, 20)
+  resting.potions[1] = 'jadeWard'
+  assert.equal(act(resting, 'USE_POTION', { slot: 1 }), resting)
+  const discarded = act(resting, 'DISCARD_POTION', { slot: 1 })
+  assert.equal(discarded.potions[1], null)
+  assert.equal(act(resting, 'DISCARD_POTION', { slot: -1 }), resting)
+})
+
+test('every combat potion applies its real effect, consumes one slot, and does not trigger card passives', () => {
+  for (const potion of Object.values(POTIONS)) {
+    const s = createRun(3, 'phaen'); s.hp = 40; s.potions[0] = potion.id
+    const original = structuredClone(s)
+    const next = act(s, 'USE_POTION', { slot: 0, target: s.enemies[0].uid })
+    assert.deepEqual(s, original); assert.notEqual(next, s)
+    assert.equal(next.potions[0], null); assert.equal(next.stats.potionsUsed, 1)
+    assert.equal(next.lastEffect.type, 'potion'); assert.equal(next.lastEffect.potionId, potion.id)
+    assert.equal(next.turnStats.cardsPlayed, 0); assert.equal(next.turnStats.phaenEmberUsed, false)
+    if (potion.heal) assert.equal(next.hp, 60)
+    if (potion.block) assert.equal(next.block, 14)
+    if (potion.energy) assert.equal(next.energy, 5)
+    if (potion.draw) assert.equal(next.hand.length, 8)
+    if (potion.poison) assert.equal(next.enemies[0].statuses.poison, 6)
+    if (potion.weak) assert.equal(next.enemies[0].statuses.weak, 3)
+    if (potion.strength) assert.equal(next.statuses.strength, 2)
+    if (potion.damage) assert.equal(next.enemies[0].hp, 6)
+    if (potion.target === 'enemy') {
+      assert.equal(act(s, 'USE_POTION', { slot: 0 }), s)
+      assert.equal(act(s, 'USE_POTION', { slot: 0, target: 0 }), s)
+    }
+  }
+  let lethal = createRun(9); lethal.enemies[0].hp = 10; lethal.potions[0] = 'thunderPearl'
+  lethal = act(lethal, 'USE_POTION', { slot: 0, target: lethal.enemies[0].uid })
+  assert.equal(lethal.phase, 'reward'); assert.equal(lethal.lastEffect.outcome, 'reward')
+  assert.equal(lethal.lastEffect.targets[0].amount, 10)
+})
+
+test('new opening relics grant health, Block, energy, Burn, and a single battle-long first-attack mark', () => {
+  let s = act(winBattle(createRun(1)), 'SKIP_REWARD')
+  s.hp = 40; s.relics.push('dewSeed', 'stonePetal', 'windFeather', 'emberBloom', 'mirrorSeed')
+  s = act(s, 'CHOOSE_NODE', { nodeId: 'f2-battle' })
+  assert.equal(s.hp, 43); assert.equal(s.block, 9); assert.equal(s.energy, 4)
+  assert.equal(s.enemies[0].statuses.poison, 2)
+  s.enemies[0].hp = 100; s.enemies[0].maxHp = 100
+  s = act(injectedCard(s, 'strike'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.lastEffect.amount, 6); assert.equal(s.enemies[0].statuses.vulnerable, 2)
+  assert.equal(s.battleStats.mirrorSeedUsed, true)
+  s = act(injectedCard(s, 'strike'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.lastEffect.amount, 9); assert.equal(s.enemies[0].statuses.vulnerable, 2)
+})
+
+test('new per-card, carryover, and potion relics activate once at their documented triggers', () => {
+  let chain = createRun(1); chain.relics.push('copperScale'); chain.enemies[0].hp = 100; chain.enemies[0].maxHp = 100
+  for (let i = 0; i < 4; i++) chain = act(injectedCard(chain, 'strike'), 'PLAY_CARD', { index: 0 })
+  assert.equal(chain.block, 8); assert.equal(chain.turnStats.copperGuardGranted, true)
+  let ink = createRun(1); ink.relics.push('moonInk', 'ashCharm')
+  ink = act(injectedCard(ink, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(ink.lastEffect.block, 8)
+  ink = act(injectedCard(ink, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(ink.lastEffect.block, 5)
+  ink = act(injectedCard(ink, 'battlecry'), 'PLAY_CARD', { index: 0 })
+  assert.equal(ink.lastEffect.block, 3)
+  let shell = createRun(1, 'phisuea'); shell.relics.push('tideShell'); shell.block = 20
+  shell = act(shell, 'END_TURN'); assert.equal(shell.block, 9)
+  let cup = createRun(1); cup.relics.push('sapphireCup'); cup.potions[0] = 'sunDrop'
+  cup = act(cup, 'USE_POTION', { slot: 0 }); assert.equal(cup.block, 7)
+  const refreshed = act(chain, 'END_TURN'); assert.equal(refreshed.turnStats.copperGuardGranted, false)
+})
+
+test('elite victories award a fresh relic automatically and potion drops never overwrite a full belt', () => {
+  const before = createRun(5); before.floor = 3; before.currentNode = 'f3-elite'
+  const won = winBattle(before)
+  assert.equal(won.rewardRelics.length, 1)
+  assert.ok(won.relics.includes(won.rewardRelics[0])); assert.ok(!before.relics.includes(won.rewardRelics[0]))
+  assert.deepEqual(winBattle(before), won)
+  const full = createRun(6); full.potions = ['lotusDraught', 'jadeWard', 'sunDrop']
+  const unchangedBelt = winBattle(full)
+  assert.deepEqual(unchangedBelt.potions, full.potions); assert.equal(unchangedBelt.rewardPotion, null)
+  assert.ok(Object.keys(RELICS).length >= 20)
+})
+
+function reachTreasure(seed = 6) {
+  let s = createCampaignRun(seed)
+  for (let i = 0; i < 30 && s.phase !== 'treasure'; i++) {
+    if (s.phase === 'battle') s = winBattle(s)
+    else if (s.phase === 'reward') s = act(s, 'SKIP_REWARD')
+    else if (s.phase === 'map') s = act(s, 'CHOOSE_NODE', { nodeId: getAvailableNodes(s)[0].id })
+    else s = act(s, 'LEAVE')
+  }
+  assert.equal(s.phase, 'treasure')
+  return s
+}
+
+test('treasure is persistent, grants its exact relic and gold once, then follows the connected route', () => {
+  const s = reachTreasure()
+  const restored = migrateRun(JSON.parse(JSON.stringify(s)))
+  assert.ok(restored); assert.deepEqual(restored.treasure, s.treasure)
+  const next = act(restored, 'OPEN_CHEST')
+  assert.equal(next.phase, 'map'); assert.equal(next.gold, s.gold + s.treasure.gold)
+  assert.ok(next.relics.includes(s.treasure.relicId)); assert.deepEqual(next.rewardRelics, [s.treasure.relicId])
+  assert.equal(next.lastEffect.type, 'chest'); assert.equal(act(next, 'OPEN_CHEST'), next)
+  assert.ok(getAvailableNodes(next).every(n => n.floor === 7))
+})
+
+test('merchants sell cards, relics, and potions exactly once with real acquisition effects', () => {
+  let s = act(winBattle(createRun(1)), 'SKIP_REWARD')
+  s = act(s, 'CHOOSE_NODE', { nodeId: 'f2-shop' }); s.gold = 1000
+  assert.equal(s.shopItems.length, 3); assert.equal(s.shopRelics.length, 2); assert.equal(s.shopPotions.length, 3)
+  const original = structuredClone(s); const item = s.shopRelics[0]
+  const bought = act(s, 'BUY_RELIC', { relicId: item.relicId })
+  assert.deepEqual(s, original); assert.equal(bought.gold, 1000 - item.price); assert.ok(bought.relics.includes(item.relicId))
+  assert.equal(act(bought, 'BUY_RELIC', { relicId: item.relicId }), bought)
+  let sun = { ...s, hp: 30, shopRelics: [{ relicId: 'sunThread', price: 215, sold: false }] }
+  sun = act(sun, 'BUY_RELIC', { relicId: 'sunThread' })
+  assert.equal(sun.maxHp, 82); assert.equal(sun.hp, 40)
+  const potion = s.shopPotions[0]
+  const supplied = act(s, 'BUY_POTION', { potionId: potion.potionId })
+  assert.ok(supplied.potions.includes(potion.potionId)); assert.equal(supplied.gold, s.gold - potion.price)
+  assert.equal(act(supplied, 'BUY_POTION', { potionId: potion.potionId }), supplied)
+  const full = { ...s, potions: ['lotusDraught', 'jadeWard', 'sunDrop'] }
+  assert.equal(act(full, 'BUY_POTION', { potionId: potion.potionId }), full)
+  assert.equal(act({ ...s, gold: 0 }, 'BUY_RELIC', { relicId: item.relicId }).gold, 0)
+})
+
+test('card removal costs escalate, resolve once per merchant, and never reduce a deck below five cards', () => {
+  let s = act(winBattle(createRun(2)), 'SKIP_REWARD')
+  s = act(s, 'CHOOSE_NODE', { nodeId: 'f2-shop' }); s.gold = 1000
+  const uid = s.deck[0].uid
+  s = act(s, 'REMOVE_CARD', { cardUid: uid })
+  assert.equal(s.deck.length, 9); assert.equal(s.gold, 950); assert.equal(s.cardRemovals, 1); assert.equal(s.removalPrice, 75)
+  assert.equal(s.shopRemovalUsed, true); assert.ok(!s.deck.some(c => c.uid === uid))
+  assert.equal(act(s, 'REMOVE_CARD', { cardUid: s.deck[0].uid }), s)
+  s = act(s, 'LEAVE'); s = act(s, 'CHOOSE_NODE', { nodeId: 'f3-camp' }); s = act(s, 'LEAVE')
+  s = act(s, 'CHOOSE_NODE', { nodeId: 'f4-shop' })
+  assert.equal(s.shopRemovalUsed, false); assert.equal(s.removalPrice, 75)
+  const insufficient = { ...s, gold: 74 }
+  assert.equal(act(insufficient, 'REMOVE_CARD', { cardUid: s.deck[0].uid }), insufficient)
+  const minimal = { ...s, deck: s.deck.slice(0, 5) }
+  assert.equal(act(minimal, 'REMOVE_CARD', { cardUid: minimal.deck[0].uid }), minimal)
+})
+
+test('difficulty modifiers change real enemy health, damage, starting resources, and remain explicit', () => {
+  assert.equal(Object.keys(DIFFICULTIES).length, 3)
+  const story = createCampaignRun(1, 'rama', { difficulty: 'story' })
+  const standard = createCampaignRun(1, 'rama')
+  const heroic = createCampaignRun(1, 'rama', { difficulty: 'heroic' })
+  assert.equal(story.maxHp, 88); assert.equal(story.gold, 110); assert.equal(story.enemies[0].hp, 19)
+  assert.equal(standard.maxHp, 72); assert.equal(standard.gold, 80); assert.equal(standard.enemies[0].hp, 24)
+  assert.equal(heroic.gold, 60); assert.equal(heroic.enemies[0].hp, 28)
+  assert.equal(getDifficulty(heroic).id, 'heroic')
+  for (const s of [story, standard, heroic]) {
+    s.enemies[0].intentIndex = 2; s.block = 0
+    const expected = getIntent(s.enemies[0]).damage
+    assert.equal(act(s, 'END_TURN').hp, s.hp - expected)
+  }
+  assert.ok(getIntent(heroic.enemies[0]).damage > getIntent(standard.enemies[0]).damage)
+})
+
+test('optional starting boons apply once and preserve explicit run identity', () => {
+  assert.equal(Object.keys(BOONS).length, 3)
+  for (const boon of Object.values(BOONS)) {
+    const s = createCampaignRun(9, 'aphai', { chooseBoon: true, difficulty: 'story', runId: 'run-a-real-stable-id' })
+    assert.equal(s.phase, 'boon'); assert.equal(s.enemies.length, 0); assert.equal(s.hand.length, 0)
+    assert.equal(migrateRun(s).runId, s.runId)
+    const next = act(s, 'CHOOSE_BOON', { boonId: boon.id })
+    assert.equal(next.phase, 'battle'); assert.equal(next.chosenBoon, boon.id); assert.equal(next.runId, s.runId)
+    if (boon.id === 'vitalRoot') { assert.equal(next.maxHp, s.maxHp + 12); assert.equal(next.hp, s.hp + 12) }
+    if (boon.id === 'brightSteel') assert.equal(next.deck.filter(c => c.upgraded).length, 2)
+    if (boon.id === 'goldenRoad') assert.equal(next.gold, s.gold + 90)
+    assert.equal(act(next, 'CHOOSE_BOON', { boonId: boon.id }), next)
+  }
+  assert.equal(createCampaignRun(9, 'rama').runId, 'rama:9')
+})
+
+test('textual seed replay reproduces graph, boon, combat, potion use, and random piles exactly', () => {
+  const options = { difficulty: 'heroic', chooseBoon: true }
+  let first = createCampaignRun('moonlit-replay', 'rama', options)
+  let replay = createCampaignRun('moonlit-replay', 'rama', options)
+  assert.deepEqual(first, replay)
+  for (const action of [
+    { type: 'CHOOSE_BOON', boonId: 'brightSteel' },
+    { type: 'PLAY_CARD', index: 1 },
+    { type: 'PLAY_CARD', index: 0 },
+    { type: 'END_TURN' },
+    { type: 'USE_POTION', slot: 0 },
+  ]) {
+    first = gameReducer(first, action); replay = gameReducer(replay, action)
+    assert.deepEqual(first, replay)
+  }
+  assert.equal(first.runId, 'rama:moonlit-replay')
+})
+
+test('generated routes enforce actual edges, reject floor skips, and survive v4 saves without changing topology', () => {
+  let s = createCampaignRun(11)
+  assert.notEqual(s.currentNode, 'f1-battle'); assert.equal(getMapNodes(s), s.routeGraph.nodes)
+  const restored = migrateRun(JSON.parse(JSON.stringify(s)))
+  assert.ok(restored); assert.deepEqual(restored.routeGraph, s.routeGraph)
+  s = act(winBattle(s), 'SKIP_REWARD')
+  const ids = getMapNodes(s).find(n => n.id === s.currentNode).next
+  assert.deepEqual(getAvailableNodes(s).map(n => n.id), ids)
+  assert.equal(act(s, 'CHOOSE_NODE', { nodeId: getMapNodes(s).find(n => n.floor === 3).id }), s)
+  const branching = getMapNodes(s).find(n => n.floor > 1 && n.floor < 9 && getMapNodes(s).some(other => other.floor === n.floor + 1 && !n.next.includes(other.id)))
+  const disconnected = getMapNodes(s).find(n => n.floor === branching.floor + 1 && !branching.next.includes(n.id))
+  const atBranch = { ...s, currentNode: branching.id, floor: branching.floor }
+  assert.equal(act(atBranch, 'CHOOSE_NODE', { nodeId: disconnected.id }), atBranch)
+})
+
+test('v3 campaign upgrades preserve class, health, gold, deck, powers and legacy route; v4 preserves belt and shops', () => {
+  const legacy = { ...createRun(7, 'phaen'), version: 3, hp: 41, gold: 321 }
+  const imported = migrateRun(legacy)
+  assert.equal(imported.version, 4); assert.equal(imported.classId, 'phaen'); assert.equal(imported.hp, 41); assert.equal(imported.gold, 321)
+  assert.deepEqual(imported.deck, legacy.deck); assert.deepEqual(imported.path, legacy.path); assert.equal(imported.routeGraph, null)
+  assert.equal(imported.difficulty, 'standard'); assert.deepEqual(imported.potions, ['lotusDraught', null, null])
+  let shop = act(winBattle(createRun(5)), 'SKIP_REWARD'); shop = act(shop, 'CHOOSE_NODE', { nodeId: 'f2-shop' })
+  shop.potions = ['jadeWard', null, 'emberOil']; shop.cardRemovals = 2; shop.removalPrice = 100; shop.shopRemovalUsed = true
+  const saved = migrateRun(shop)
+  assert.deepEqual(saved.potions, shop.potions); assert.deepEqual(saved.shopRelics, shop.shopRelics); assert.deepEqual(saved.shopPotions, shop.shopPotions)
+  assert.equal(saved.removalPrice, 100); assert.equal(saved.shopRemovalUsed, true)
+  const badGraph = createCampaignRun(1); badGraph.routeGraph.nodes[0].next = ['f30-impossible-boss']
+  assert.equal(migrateRun(badGraph), null)
 })
 
 // Play full campaigns using only public actions and unmodified health/decks.
@@ -482,7 +721,7 @@ const cardRank = id => {
   return 30 + (c.damage || 0) * (c.hits || 1) + (c.poison || 0) * 2 + (c.block || 0) * .7 + (c.strength || 0) * 10 + (c.dexterity || 0) * 8 + (c.drawOnAttack || 0) * 25 + (c.blockOnAttack || 0) * 12 + (c.burnOnAttack || 0) * 15 + (c.damagePerBlock || 0) * 25 + (c.draw || 0) * 3 - c.cost * 4
 }
 function playCampaign(seed, aggressive = false, classId = 'hanuman') {
-  let s = createRun(seed, classId); let steps = 0
+  let s = createCampaignRun(seed, classId); let steps = 0
   while (!['victory', 'defeat'].includes(s.phase) && steps++ < 2000) {
     if (steps % 7 === 0) {
       const restored = migrateRun(JSON.parse(JSON.stringify(s)))
@@ -511,10 +750,11 @@ function playCampaign(seed, aggressive = false, classId = 'hanuman') {
       s = s.deck.length < 17 || cardRank(best) > 75 ? act(s, 'CHOOSE_REWARD', { cardId: best }) : act(s, 'SKIP_REWARD')
     } else if (s.phase === 'map') {
       const nodes = getAvailableNodes(s)
-      const priority = aggressive && s.hp > s.maxHp * .6 ? ['battle', 'elite', 'camp', 'event', 'shop', 'boss'] : ['camp', 'event', 'shop', 'battle', 'elite', 'boss']
+      const priority = aggressive && s.hp > s.maxHp * .6 ? ['treasure', 'battle', 'elite', 'camp', 'event', 'shop', 'boss'] : ['treasure', 'camp', 'event', 'shop', 'battle', 'elite', 'boss']
       const choice = priority.map(type => nodes.find(n => n.type === type)).find(Boolean)
       s = act(s, 'CHOOSE_NODE', { nodeId: choice.id })
-    } else if (s.phase === 'camp') {
+    } else if (s.phase === 'treasure') s = act(s, 'OPEN_CHEST')
+    else if (s.phase === 'camp') {
       const upgrade = s.deck.filter(c => !c.upgraded).sort((a, b) => cardRank(b.id) - cardRank(a.id))[0]
       s = s.hp < s.maxHp * .7 || !upgrade ? act(s, 'CAMP_HEAL') : act(s, 'CAMP_UPGRADE', { cardUid: upgrade.uid })
     } else if (s.phase === 'event') s = act(s, 'EVENT_CHOICE', { choiceId: s.hp < s.maxHp - 15 ? 'vitality' : s.deck.length < 15 ? 'wisdom' : 'fortune' })
