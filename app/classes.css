@@ -93,7 +93,7 @@
 .keyword-guide dd { color: #adc5a2; font: 12px/1.6 var(--font-ui); margin: 0; }
 
 /* Additional shared card and HUD contracts. No artwork paths live in this file. */
-.card-art-image { position: absolute; display: block; z-index: 0; left: 0; top: 50%; width: 100%; aspect-ratio: 1; transform: translateY(-50%); background-repeat: no-repeat; image-rendering: pixelated; }
+.card-art-image { position: absolute; display: block; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; image-rendering: pixelated; }
 .game-card .card-art .art-shade { z-index: 1; }
 .game-card .card-art .card-type-icon { z-index: 2; }
 .card-class-mark { position: absolute; z-index: 7; right: 4px; top: 4px; display: grid; place-items: center; min-width: 21px; height: 18px; padding: 0 4px; background: #143727; border: 1px solid var(--class-color, #b7a265); box-shadow: 1px 1px 0 #031a12; color: var(--class-color, #e4cd91); font: 9px/1 var(--font-display); letter-spacing: .2px; }

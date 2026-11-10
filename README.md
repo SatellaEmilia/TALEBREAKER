@@ -26,7 +26,9 @@ Existing v4 saves preserve their progress and safely initialize boss mechanics o
 - Read enemy intentions before spending energy. Block absorbs damage and expires at the beginning of your next turn.
 - Use **1–9** to select a card, **Enter** to use a selected targeted card on the first living enemy, **Escape** to cancel targeting or close a dialog, and **E** or **Space** to end your turn.
 - Open **The Journey**, **Your Deck**, **The Codex**, or the battle log to inspect your route, techniques, setting, and recent actions.
-- Switch **EN / ไทย** in the header. Toggle sound with the speaker control or in Settings. Sound begins after a user interaction.
+- Switch **EN / ไทย** in the header. Toggle sound with the speaker control or adjust **Music** and **Sound effects** independently in Settings. Sound begins after a user interaction and pauses while the game tab is hidden.
+
+The original synthesized soundtrack uses pentatonic mallets, a flute-like lead, warm chords, bass, and percussion, with a different theme for each region. Arrangements follow the title menu, exploration, camp, regular battles, elite encounters, bosses, and victory or defeat, with smooth transitions. Combat effects, card sounds, purchases, potions, treasure, upgrades, travel, and rewards have distinct cues; major impacts briefly lower the music so they remain clear. Music and effects levels, including mute, save in this browser. All audio runs locally through Web Audio without external music downloads.
 
 Progress, language, and mute preferences save automatically in this browser's local storage. Reloading opens a title menu with a preview of the saved run and a Continue action. New journeys offer three difficulty levels, an optional seed and one of three starting blessings. Finished runs and played runs replaced by a new journey are recorded in a local history (last 20), with deck, relics, statistics and seed replay. Settings → **Start a new journey** replaces the current run. Saves remain on the current browser and device. Existing v1, v2 and v3 saves migrate safely to v4 while preserving their existing route layout, class, deck and progress. Completed seven-stage saves can continue beyond stage seven with their deck, health, gold, and history preserved. New saves retain class, passive counters, and active combat powers. Starting another class explicitly begins a new journey; inspecting classes does not replace a saved run.
 
@@ -40,7 +42,7 @@ Progress, language, and mute preferences save automatically in this browser's lo
 | Khun Phaen | Burning blades and talisman magic | First Burn card each turn applies two extra Burn |
 | Nang Phisuea Samut | Tidal protection and Block-based attacks | Carries up to six remaining Block into the next turn |
 
-Open **Legends** to inspect starting decks and choose a class. Open **Cards** for the searchable collection: filter by class, type, and rarity, inspect a card, and toggle its upgrade. Rewards, merchants, and event techniques match your class; Strike and Guard are shared. Each card has its own pixel illustration in a class atlas, with basic-card artwork adapted to the active legend.
+Open **Legends** to inspect starting decks and choose a class. Open **Cards** for the searchable collection: filter by class, type, and rarity, inspect a card, and toggle its upgrade. Rewards, merchants, and event techniques match your class; Strike and Guard are shared. Each of the 150 card types has its own pixel illustration in `public/art/pixel/cards/`, including dedicated artwork for the shared cards. Upgrades and additional copies keep the same illustration so a technique remains recognizable. These lossless WebP files are extracted from the original class atlases with `node scripts/extract-card-art.mjs`.
 
 The catalogue contains 150 original cards with bilingual names and rules, including multi-hit and all-enemy attacks, persistent combat powers, Retain, Innate, Ethereal, armor piercing, lifesteal, Dexterity, conditional damage, and attacks that scale with Block. It does not reproduce another game's card catalogue or artwork.
 
@@ -57,7 +59,7 @@ Open the local URL printed by the development server. The portable development p
 
 ```sh
 npm run build
-node --test src/game/engine.test.js src/game/journey.test.js src/game/preview.test.js
+node --test src/game/*.test.js
 npx tsc --noEmit
 ```
 
@@ -85,7 +87,8 @@ Built with React, Vinext/Vite, CSS, Lucide icons, and Web Audio, with a Cloudfla
 | `src/game/class-cards.js` | 120 new original bilingual class techniques |
 | `src/game/engine.js` | Immutable, seeded, JSON-serializable game rules and card definitions |
 | `src/game/engine.test.js` | Combat, status, progression, reward, shop, camp, and terminal-state tests |
-| `src/game/audio.js` | Synthesized sound effects and mute control |
+| `src/game/audio.js`, `src/game/score.js` | Original adaptive soundtrack, synthesized effects, independent volumes, and audio lifecycle |
+| `src/game/audio.test.js` | Audio preferences, scheduling, scene transitions, mute, and browser lifecycle regressions |
 | `public/art/` | Game illustrations and generation prompts |
 
 ## Adaptation and artwork

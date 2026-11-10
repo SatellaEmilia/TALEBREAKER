@@ -8,12 +8,6 @@ export function heroImage(id, action = false) {
   return id === 'hanuman' ? `/art/pixel/hanuman${action ? '-action' : ''}.png` : `/art/pixel/classes/${id}${action ? '-action' : ''}.png`;
 }
 
-export function cardArtwork(card, activeClass = 'hanuman') {
-  const id = card.classId === 'neutral' ? activeClass : card.classId || 'hanuman';
-  const index = card.classId === 'neutral' && id !== 'hanuman' ? (card.id === 'guard' ? 13 : 0) : Math.max(0, Math.min(29, card.artIndex || 0));
-  return { backgroundImage: `url('/art/pixel/classes/cards-${id}.png')`, backgroundSize: '600% 500%', backgroundPosition: `${index % 6 * 20}% ${Math.floor(index / 6) * 25}%` };
-}
-
 export function LegendRoster({ lang, selected, onSelect, onStart, onBrowse, hasProgress, renderCard, children }) {
   const t = (en, th) => lang === 'th' ? th : en;
   const hero = getClass(selected);
