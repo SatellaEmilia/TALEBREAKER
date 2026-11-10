@@ -1,0 +1,70 @@
+/* Cinematic layers are isolated from the board, so card and target hit areas stay exact. */
+.combat-fx-canvas { position: fixed; inset: 0; z-index: 65; width: 100vw; height: 100dvh; pointer-events: none; mix-blend-mode: screen; contain: strict; }
+.card-flight { pointer-events: none!important; user-select: none; will-change: transform, opacity; backface-visibility: hidden; transform-origin: center!important; }
+.card-flight .card-key { display: none; }
+.act-transition-overlay { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; overflow: hidden; pointer-events: none; text-align: center; color: #f2e6c9; background: radial-gradient(ellipse at 50% 47%, #183b2cbd, #04110df5 70%); animation: cinematic-act-veil 2.5s both; }
+.act-transition-overlay:before, .act-transition-overlay:after { content: ''; position: absolute; width: min(640px, 76vw); height: 1px; background: linear-gradient(90deg, transparent, #c6a56caa, transparent); left: 50%; transform: translateX(-50%); }
+.act-transition-overlay:before { top: calc(50% - 106px); }
+.act-transition-overlay:after { top: calc(50% + 114px); }
+.act-transition-overlay > svg { width: 38px; height: 38px; color: #d6b97f; stroke-width: 1; margin-bottom: 23px; animation: cinematic-sigil 2.3s both; }
+.act-transition-overlay .eyebrow, .act-transition-overlay > small, .act-transition-kicker { color: #d5bb85; font: 500 10px var(--font-display, Georgia, serif); text-transform: uppercase; letter-spacing: 5px; animation: cinematic-title-in 1s .12s both; }
+.act-transition-overlay h1, .act-transition-overlay h2, .act-transition-title { margin: 16px 0 14px; font: 400 clamp(35px, 4vw, 64px)/1.15 var(--font-editorial, Georgia, serif); color: #f5e9c8; letter-spacing: 2px; text-shadow: 0 4px 24px #0008; animation: cinematic-title-in 1.2s .22s both; }
+.act-transition-overlay p, .act-transition-subtitle { margin: 0; max-width: 530px; font: 400 13px/1.9 var(--font-ui, sans-serif); color: #adbea7; letter-spacing: .5px; animation: cinematic-title-in 1s .4s both; }
+.act-transition-native { color: #c8ae79; font: 400 20px var(--font-editorial, Georgia, serif); margin-top: 15px; }
+.combat-announcement { position: fixed; z-index: 72; pointer-events: none; left: 50%; top: 35%; transform: translate(-50%, -50%); width: min(680px, 90vw); padding: 17px 55px 20px; text-align: center; color: #e8d1a1; background: linear-gradient(90deg, transparent, #081a13ee 22%, #081a13ee 78%, transparent); border-block: 1px solid #c6a56c3b; animation: cinematic-announcement 1.6s both; }
+.combat-announcement > span, .combat-announcement .eyebrow { display: block; color: #ad9d72; font-size: 7px; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 8px; }
+.combat-announcement strong, .combat-announcement h3 { display: block; margin: 0; font: 400 31px/1.2 var(--font-editorial, Georgia, serif); letter-spacing: 1px; }
+.combat-announcement p { margin: 9px 0 0; font-size: 9px; color: #a7b39a; letter-spacing: 1px; }
+.combo-indicator { position: fixed; z-index: 68; top: 178px; left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; justify-content: center; gap: 8px; pointer-events: none; color: #e6cc95; text-shadow: 0 2px 14px #06150f, 0 0 18px #c6a56c33; animation: cinematic-combo .48s cubic-bezier(.2,.8,.2,1) both; }
+.combo-indicator strong, .combo-indicator b { font: 600 32px var(--font-display, Georgia, serif); }
+.combo-indicator span, .combo-indicator small { color: #c5b78d; font-size: 8px; text-transform: uppercase; letter-spacing: 2.4px; }
+.combo-indicator:before, .combo-indicator:after { content: ''; height: 1px; width: 27px; align-self: center; background: linear-gradient(90deg, transparent, #c6a56c80); }
+.combo-indicator:after { transform: rotate(180deg); }
+.relic-toast { position: fixed; z-index: 74; right: 4.4%; top: 181px; display: flex; align-items: center; gap: 13px; max-width: 325px; padding: 14px 20px 14px 15px; color: #e5d4a7; background: linear-gradient(110deg, #243a24f5, #10251bee); border: 1px solid #c6a56c80; border-radius: 3px; box-shadow: 0 9px 30px #0005; pointer-events: none; animation: cinematic-relic-in .4s both; }
+.relic-toast > svg, .relic-toast > .relic-symbol { color: #e6c277; width: 29px; height: 29px; stroke-width: 1.2; filter: drop-shadow(0 0 12px #d6b96344); }
+.relic-toast strong { display: block; color: #efddaf; font: 500 17px var(--font-editorial, Georgia, serif); }
+.relic-toast small, .relic-toast p { display: block; color: #9fb18f; font-size: 8px; line-height: 1.7; margin: 4px 0 0; }
+.relic-toast .eyebrow { font-size: 6px; letter-spacing: 1.8px; margin-bottom: 5px; }
+.floating-combat-text { position: fixed; z-index: 73; pointer-events: none; user-select: none; color: #f9e5b8; font: 600 37px/1 var(--font-display, Georgia, serif); text-align: center; white-space: nowrap; text-shadow: 0 3px 2px #2f190c, 0 0 20px #b45c3c88; transform: translate(-50%, -50%); animation: cinematic-damage 1.05s ease-out both; }
+.floating-combat-text.heal { color: #c7e8af; text-shadow: 0 3px 2px #12341c, 0 0 20px #6d9f5a66; }
+.floating-combat-text.block { color: #bde0d0; text-shadow: 0 3px 2px #123429, 0 0 20px #6ba68d66; }
+.floating-combat-text.critical { font-size: 49px; color: #ffe6a0; text-shadow: 0 3px 2px #54310f, 0 0 25px #e98a4b88; }
+.floating-combat-text small { display: block; margin-top: 6px; font: 600 7px var(--font-ui, sans-serif); letter-spacing: 2px; text-transform: uppercase; color: #e2cfa2; }
+.impact-flash { position: fixed; z-index: 63; inset: 0; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle at var(--impact-x, 65%) var(--impact-y, 42%), #fff4c66b, #e1ad5625 12%, transparent 33%); opacity: 0; animation: cinematic-impact .23s ease-out both; }
+.impact-flash.heavy { background: radial-gradient(ellipse at var(--impact-x, 65%) var(--impact-y, 42%), #ffe1a090, #d9944425 16%, transparent 43%); }
+.impact-flash.heal, .impact-flash.block { background: radial-gradient(circle at var(--impact-x, 28%) var(--impact-y, 42%), #bce7be4d, transparent 30%); }
+.skill-nameplate { position: fixed; z-index: 68; left: 50%; top: 31%; transform: translateX(-50%); pointer-events: none; padding: 9px 33px; color: #eddaaf; background: linear-gradient(90deg, transparent, #0b2118df 23%, #0b2118df 77%, transparent); font: italic 500 24px var(--font-editorial, Georgia, serif); letter-spacing: .8px; animation: cinematic-announcement 1.2s both; }
+@keyframes cinematic-act-veil { 0% { opacity: 0; } 14%, 76% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cinematic-title-in { from { opacity: 0; transform: translateY(16px); filter: blur(3px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
+@keyframes cinematic-sigil { 0% { opacity: 0; transform: rotate(-20deg) scale(.7); } 35%, 100% { opacity: 1; transform: rotate(0) scale(1); } }
+@keyframes cinematic-announcement { 0% { opacity: 0; scale: .94; } 18%, 70% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.025; } }
+@keyframes cinematic-combo { 0% { opacity: 0; scale: .75; } 60% { opacity: 1; scale: 1.1; } 100% { opacity: 1; scale: 1; } }
+@keyframes cinematic-relic-in { from { opacity: 0; translate: 22px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes cinematic-damage { 0% { opacity: 0; translate: 0 8px; scale: .75; } 18% { opacity: 1; translate: 0 -5px; scale: 1.1; } 34% { scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; translate: 0 -67px; scale: .95; } }
+@keyframes cinematic-impact { 0% { opacity: 0; } 13% { opacity: .72; } 100% { opacity: 0; } }
+@media (max-width: 600px) {
+  .combo-indicator { top: 201px; gap: 6px; }
+  .combo-indicator strong, .combo-indicator b { font-size: 23px; }
+  .combo-indicator span, .combo-indicator small { font-size: 6px; letter-spacing: 1.5px; }
+  .combo-indicator:before, .combo-indicator:after { width: 15px; }
+  .combat-announcement { top: 37%; padding: 17px 30px; }
+  .combat-announcement strong, .combat-announcement h3 { font-size: 25px; }
+  .combat-announcement > span, .combat-announcement .eyebrow { font-size: 6px; letter-spacing: 2.5px; }
+  .combat-announcement p { font-size: 8px; }
+  .act-transition-overlay { padding: 25px; }
+  .act-transition-overlay .eyebrow, .act-transition-overlay > small, .act-transition-kicker { font-size: 8px; letter-spacing: 3px; }
+  .act-transition-overlay p, .act-transition-subtitle { font-size: 10px; line-height: 1.9; }
+  .act-transition-native { font-size: 16px; }
+  .relic-toast { top: 199px; right: 15px; max-width: 250px; padding: 11px 14px; gap: 10px; }
+  .relic-toast strong { font-size: 15px; }
+  .relic-toast small, .relic-toast p { font-size: 7px; }
+  .floating-combat-text { font-size: 29px; }
+  .floating-combat-text.critical { font-size: 37px; }
+  .skill-nameplate { font-size: 20px; top: 35%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .impact-flash { display: none; }
+  .act-transition-overlay, .combat-announcement, .combo-indicator, .relic-toast, .floating-combat-text, .skill-nameplate { animation: none; }
+  .act-transition-overlay > *, .act-transition-overlay h1, .act-transition-overlay h2 { animation: none; filter: none; }
+  .floating-combat-text { opacity: 1; }
+}

@@ -5,6 +5,8 @@ let compressor = null;
 let noiseBuffer = null;
 let muted = false;
 let unlocked = false;
+let effectGain = 1;
+let ambient = null;
 const activeSources = new Set();
 
 function release(source, nodes) {
@@ -19,6 +21,7 @@ function release(source, nodes) {
 
 function tone(frequency, start, duration, volume = 0.1, options = {}) {
   if (!context || !master) return;
+  volume *= effectGain;
   const oscillator = context.createOscillator();
   const envelope = context.createGain();
   const attack = Math.min(options.attack ?? 0.008, duration * 0.3);
@@ -40,6 +43,7 @@ function tone(frequency, start, duration, volume = 0.1, options = {}) {
 
 function breath(start, duration, volume, frequency, endFrequency = frequency, highpass = false) {
   if (!context || !master || !noiseBuffer) return;
+  volume *= effectGain;
   const source = context.createBufferSource();
   const filter = context.createBiquadFilter();
   const envelope = context.createGain();
@@ -87,6 +91,58 @@ const effects = {
     tone(170, t + 0.025, 0.28, 0.18, { endFrequency: 48 });
     tone(310, t + 0.025, 0.16, 0.055, { endFrequency: 95, wave: 'triangle' });
   },
+  heavy(t) {
+    breath(t, .2, .15, 1850, 120);
+    tone(118, t + .015, .48, .2, { endFrequency: 32 });
+    tone(270, t + .015, .19, .065, { endFrequency: 75, wave: 'triangle' });
+    gong(87.31, t + .035, .95, .055);
+    breath(t + .03, .42, .07, 450, 95);
+  },
+  wind(t) {
+    breath(t, .38, .12, 330, 2400);
+    breath(t + .07, .22, .065, 1800, 480);
+    tone(587.33, t + .02, .32, .045, { endFrequency: 1174.66 });
+    chime(880, t + .14, .4, .04);
+  },
+  burn(t) {
+    breath(t, .5, .13, 700, 2100);
+    breath(t + .045, .33, .1, 1800, 180);
+    tone(130.81, t + .03, .35, .11, { endFrequency: 48, wave: 'triangle' });
+    [0, .055, .12, .21].forEach((d, i) => tone(1400 + i * 370, t + d, .04, .012));
+  },
+  heal(t) {
+    [392, 523.25, 587.33].forEach((n, i) => chime(n, t + i * .095, .95, .055));
+    tone(293.66, t, 1.1, .035, { attack: .15 });
+  },
+  enemy(t) {
+    breath(t, .22, .12, 1200, 140);
+    tone(138.59, t + .025, .32, .15, { endFrequency: 42 });
+    gong(103.83, t + .035, .65, .055);
+  },
+  crit(t) {
+    effects.heavy(t);
+    chime(1174.66, t + .06, .55, .075);
+    chime(1567.98, t + .11, .42, .035);
+  },
+  boss(t) {
+    gong(65.41, t, 2.1, .14);
+    tone(98, t + .05, 1.3, .075, { attack: .08 });
+    breath(t + .05, .75, .075, 500, 100);
+    gong(130.81, t + .3, 1.3, .055);
+  },
+  act(t) {
+    gong(146.83, t, 2, .09);
+    [293.66, 392, 440, 587.33].forEach((n, i) => chime(n, t + .15 + i * .16, 1.3, .05));
+    breath(t + .05, 1, .035, 400, 1400);
+  },
+  relic(t) {
+    gong(392, t, .9, .055);
+    [783.99, 1174.66, 1567.98].forEach((n, i) => chime(n, t + .04 + i * .075, .8, .035));
+  },
+  draw(t) {
+    breath(t, .14, .06, 600, 1800);
+    chime(698.46, t + .045, .22, .035);
+  },
   block(t) {
     gong(392, t, 0.55, 0.08);
     chime(783.99, t + 0.025, 0.6, 0.06);
@@ -116,6 +172,20 @@ const effects = {
     breath(t + 0.1, 0.9, 0.055, 500, 90);
   },
 };
+
+function stopAmbient() {
+  const previous = ambient;
+  ambient = null;
+  if (!previous) return;
+  try {
+    const now = previous.context.currentTime;
+    previous.bus.gain.cancelScheduledValues(now);
+    previous.bus.gain.setTargetAtTime(0, now, .08);
+    previous.sources.forEach(source => { try { source.stop(now + .3); } catch {} });
+  } catch {
+    previous.nodes.forEach(node => { try { node.disconnect(); } catch {} });
+  }
+}
 
 export const audioManager = {
   async unlock() {
@@ -158,13 +228,79 @@ export const audioManager = {
     return muted;
   },
 
-  play(type) {
+  play(type, options = {}) {
     if (muted || !unlocked || !context || context.state !== 'running') return;
-    const effect = effects[type];
-    if (effect) effect(context.currentTime + 0.005);
+    const aliases = { attackheavy: 'heavy', attackHeavy: 'heavy', slash: 'attack', critical: 'crit', skill: 'block' };
+    const effect = effects[aliases[type] || type];
+    if (!effect || activeSources.size > 110) return;
+    effectGain = Math.max(.4, Math.min(1.6, Number(options?.intensity) || 1));
+    try {
+      const now = context.currentTime + .005;
+      effect(now);
+      if (Number(options?.combo) > 1) {
+        const notes = [587.33, 698.46, 783.99, 880, 1046.5, 1174.66];
+        const step = Math.min(notes.length - 1, Math.max(0, Math.floor(options.combo) - 2));
+        chime(notes[step], now + .055, .4, .035);
+      }
+    } finally { effectGain = 1; }
   },
 
+  startAmbient(act = 1) {
+    if (!unlocked || !context || context.state !== 'running') return false;
+    const index = Math.max(1, Math.min(3, parseInt(act, 10) || 1));
+    if (ambient?.act === index && ambient.context === context) return true;
+    stopAmbient();
+    const ctx = context;
+    const bus = ctx.createGain();
+    const current = { context: ctx, act: index, bus, nodes: [bus], sources: [] };
+    ambient = current;
+    const now = ctx.currentTime;
+    bus.gain.setValueAtTime(0, now);
+    bus.gain.linearRampToValueAtTime(.065, now + 2.4);
+    bus.connect(master);
+    const bases = { 1: 73.416, 2: 65.406, 3: 87.307 };
+    [1, 1.5, 2.002].forEach((ratio, i) => {
+      const source = ctx.createOscillator();
+      const envelope = ctx.createGain();
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      source.type = 'sine';
+      source.frequency.value = bases[index] * ratio;
+      source.detune.value = i === 2 ? -3 : 0;
+      envelope.gain.value = i === 0 ? .13 : .065;
+      lfo.frequency.value = .06 + i * .027;
+      depth.gain.value = .025;
+      lfo.connect(depth); depth.connect(envelope.gain);
+      source.connect(envelope); envelope.connect(bus);
+      current.nodes.push(source, envelope, lfo, depth);
+      current.sources.push(source, lfo);
+      source.start(now); lfo.start(now);
+    });
+    if (noiseBuffer) {
+      const wind = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const envelope = ctx.createGain();
+      wind.buffer = noiseBuffer; wind.loop = true;
+      filter.type = 'lowpass'; filter.frequency.value = index === 2 ? 420 : 260;
+      envelope.gain.value = .045;
+      wind.connect(filter); filter.connect(envelope); envelope.connect(bus);
+      current.nodes.push(wind, filter, envelope); current.sources.push(wind);
+      wind.start(now);
+    }
+    let remaining = current.sources.length;
+    current.sources.forEach(source => {
+      source.onended = () => {
+        remaining -= 1;
+        if (!remaining) current.nodes.forEach(node => { try { node.disconnect(); } catch {} });
+      };
+    });
+    return true;
+  },
+
+  stopAmbient,
+
   stop() {
+    stopAmbient();
     unlocked = false;
     for (const source of activeSources) {
       try { source.stop(); } catch { /* A scheduled voice may already have ended. */ }

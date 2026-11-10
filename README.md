@@ -1,8 +1,10 @@
 # WANAKHADI · Legends Reawakened
 
-A browser roguelike deck-building game inspired by วรรณคดีไทย. Play as Hanuman in an original fantasy adventure through the Himmapan forest, with English and Thai interfaces and painterly fantasy illustrations.
+A browser roguelike deck-building game inspired by วรรณคดีไทย. Play as Hanuman in an original fantasy adventure across Himmapan, the Sea of Illusions, and the golden citadel of Lanka. Play directly without an account, with English and Thai interfaces and AI-generated painterly fantasy illustrations.
 
-The complete first act has **seven floors and fifteen card techniques**. Branching paths lead to battles, elite enemies, story events, merchants, and camps before a final boss. Combat includes three energy per turn, five-card draws, visible enemy intentions, Block, Strength, Weak, Vulnerable, and Burn. Win cards, spend gold, rest, and permanently upgrade techniques during a run. The starting Immortal Spirit relic grants three Block at the beginning of every battle.
+The campaign has **30 stages across three acts, 30 card techniques, 16 enemy types, and 72 map nodes**. Branching paths lead to battles, elite enemies, local story events, merchants, and camps. The Ancient Rootwarden, Queen Beneath the Tide, and Tenfold King await on stages 10, 20, and 30.
+
+Combat starts with three energy per turn, five-card draws, visible enemy intentions, Block, Strength, Weak, Vulnerable, and Burn. Win cards, spend gold, rest, and permanently upgrade techniques during a run. Elite victories offer upgraded cards. The starting Immortal Spirit relic grants three Block at the beginning of every battle. Completing each of the first two acts adds 12 maximum HP, restores health, increases energy per turn, and offers a choice of three relics with real passive effects.
 
 ## Play
 
@@ -12,7 +14,7 @@ The complete first act has **seven floors and fifteen card techniques**. Branchi
 - Open **The Journey**, **Your Deck**, **The Codex**, or the battle log to inspect your route, techniques, setting, and recent actions.
 - Switch **EN / ไทย** in the header. Toggle sound with the speaker control or in Settings. Sound begins after a user interaction.
 
-Progress, language, and mute preferences save automatically in this browser's local storage. Reloading resumes the run. Settings → **Start a new journey** replaces the current run. Saves remain on the current browser and device.
+Progress, language, and mute preferences save automatically in this browser's local storage. Reloading resumes the run. Settings → **Start a new journey** replaces the current run. Saves remain on the current browser and device. Existing saves from the original seven-stage release migrate to the expanded campaign; completed runs can continue beyond stage seven with their deck, health, gold, and history preserved.
 
 ## Run locally
 
@@ -31,7 +33,7 @@ node --test src/game/engine.test.js
 npx tsc --noEmit
 ```
 
-The first command creates the production build. The remaining commands verify the game rules and TypeScript configuration. To preview the built Cloudflare Worker locally, run `npm start` after building; this does not publish the website.
+The first command creates the production build. The remaining commands verify the game rules and TypeScript configuration. Engine tests cover combat, all three bosses, relic passives, progression, save migration, malformed saves, and 120 seeded campaigns played through real actions with repeated save reloads. To preview the built Cloudflare Worker locally, run `npm start` after building; this does not publish the website.
 
 ## Project layout
 
