@@ -186,6 +186,7 @@ export const ENEMIES = Object.freeze({
   guardian: { id: 'guardian', name: 'Obsidian Guardian', nameTh: 'ยักษ์ศิลา', hp: 58, art: 'yaksha', pattern: [{ type: 'attack', damage: 10 }, { type: 'buff', strength: 2, block: 8 }, { type: 'attack', damage: 14 }] },
   thornling: { id: 'thornling', name: 'Thornbound Spirit', nameTh: 'ภูตเถาวัลย์', hp: 29, art: 'wraith', pattern: [{ type: 'debuff', vulnerable: 1 }, { type: 'attack', damage: 4, hits: 2 }, { type: 'defend', block: 6 }] },
   rootwarden: { id: 'rootwarden', name: 'The Ancient Rootwarden', nameTh: 'มหายักษ์รากพฤกษา', hp: 100, art: 'yaksha', pattern: [{ type: 'attack', damage: 11 }, { type: 'buff', strength: 2, block: 8 }, { type: 'attack', damage: 6, hits: 2 }, { type: 'debuff', weak: 1, damage: 7 }] },
+  rootbud: { id: 'rootbud', name: 'Heartwood Root', nameTh: 'รากแก่นพฤกษา', hp: 10, art: 'rootwarden', pattern: [{ type: 'defend', block: 0, name: 'Channel the Heartwood', nameTh: 'ส่งพลังสู่แก่นพฤกษา' }] },
   reefguard: { id: 'reefguard', name: 'Coral Sentinel', nameTh: 'ยักษ์ปะการัง', hp: 43, art: 'yaksha', pattern: [{ type: 'attack', damage: 10 }, { type: 'defend', block: 12 }, { type: 'attack', damage: 7, hits: 2 }] },
   siren: { id: 'siren', name: 'Pearl Siren', nameTh: 'ภูตไข่มุก', hp: 38, art: 'wraith', pattern: [{ type: 'attack', damage: 8 }, { type: 'heal', heal: 8, block: 4 }, { type: 'debuff', damage: 6, weak: 1 }] },
   coralnaga: { id: 'coralnaga', name: 'Sapphire Naga', nameTh: 'นาคานิลสมุทร', hp: 49, art: 'naga', pattern: [{ type: 'debuff', vulnerable: 2 }, { type: 'attack', damage: 13 }, { type: 'defend', block: 11 }] },
@@ -325,18 +326,63 @@ function rollPotion(s, chance) {
   return null
 }
 
-export function getIntent(enemy) {
-  if (!enemy || enemy.hp <= 0) return { type: 'dead', damage: 0, block: 0, label: 'Defeated', labelTh: 'ปราบแล้ว', icon: 'check' }
+const BOSS_IDS = ['rootwarden', 'tidequeen', 'sovereign']
+const HEAD_STANCES = ['wrath', 'veil', 'ember']
+function initialBoss(enemy) {
+  const phase = enemy.hp <= Math.floor(enemy.maxHp / 2) ? 2 : 1
+  return { phase, phaseTurn: 0, transitioned: phase === 2, awakening: false, rootsAlive: 0, tide: 'high', stance: 'wrath' }
+}
+function bossState(enemy) { return enemy.boss || initialBoss(enemy) }
+function intentTemplate(enemy) {
   const template = ENEMIES[enemy.id] || ENEMIES.rakshasa
-  const base = template.pattern[(enemy.intentIndex || 0) % template.pattern.length]
+  if (!BOSS_IDS.includes(enemy.id)) return template.pattern[(enemy.intentIndex || 0) % template.pattern.length]
+  const b = bossState(enemy); const second = b.phase === 2
+  if (b.awakening) return { type: 'defend', block: 4, name: 'Second Phase Awakening', nameTh: 'ปลุกพลังระยะที่สอง', description: 'A warning turn. The new pattern begins next turn.', descriptionTh: 'เทิร์นเตือน รูปแบบใหม่จะเริ่มในเทิร์นถัดไป', mechanic: 'awakening' }
+  if (enemy.id === 'rootwarden') {
+    const roots = b.rootsAlive || 0
+    return [
+      { type: 'defend', block: second ? 8 : 6, name: 'Gather the Roots', nameTh: 'รวบพลังรากไม้', description: 'The next turn is a root-powered slam. Destroy roots to weaken it.', descriptionTh: 'เทิร์นถัดไปจะฟาดด้วยพลังรากไม้ ทำลายรากเพื่อลดพลังโจมตี', mechanic: 'charge' },
+      { type: 'attack', damage: roots ? (second ? 8 : 6) + roots * (second ? 8 : 7) : 0, name: roots ? 'Heartwood Cataclysm' : 'Severed Conduit', nameTh: roots ? 'พฤกษาถล่มปฐพี' : 'รากพลังถูกตัด', description: roots ? `${roots} living roots empower this attack.` : 'Both roots are destroyed. The charged attack is cancelled.', descriptionTh: roots ? `รากที่เหลือ ${roots} รากเพิ่มพลังโจมตี` : 'รากทั้งสองถูกทำลาย การโจมตีที่ชาร์จไว้ถูกยกเลิก', mechanic: 'rootSlam' },
+      { type: 'attack', damage: second ? 6 : 5, hits: 2, name: 'Canopy Sweep', nameTh: 'กวาดเรือนยอด', mechanic: 'sweep' },
+    ][b.phaseTurn % 3]
+  }
+  if (enemy.id === 'tidequeen') return b.tide === 'high'
+    ? { type: 'attack', damage: second ? 18 : 14, name: 'Cresting Wave', nameTh: 'คลื่นยกยอด', description: 'High tide: card Block is reduced. Low tide follows this action.', descriptionTh: 'น้ำขึ้น เกราะจากไพ่ลดลง หลังการกระทำนี้จะเป็นน้ำลง', mechanic: 'highTide' }
+    : { type: 'attack', damage: second ? 9 : 7, hits: 2, name: 'Undertow Blades', nameTh: 'คมคลื่นใต้น้ำ', description: 'Low tide: card Block is increased. High tide follows this action.', descriptionTh: 'น้ำลง เกราะจากไพ่เพิ่มขึ้น หลังการกระทำนี้จะเป็นน้ำขึ้น', mechanic: 'lowTide' }
+  const stance = b.stance || HEAD_STANCES[b.phaseTurn % 3]
+  if (stance === 'wrath') return { type: 'attack', damage: second ? 9 : 8, hits: 3, name: 'Wrath of Three Crowns', nameTh: 'โทสะสามมงกุฎ', mechanic: 'wrath' }
+  if (stance === 'veil') return { type: 'buff', block: second ? 18 : 14, strength: second ? 2 : 1, name: 'Veil of Golden Faces', nameTh: 'ม่านพักตร์สุวรรณ', description: 'A defensive stance. Strength gained here empowers later attacks.', descriptionTh: 'ท่าป้องกัน พลังโจมตีที่เพิ่มจะเสริมการโจมตีในภายหลัง', mechanic: 'veil' }
+  return { type: 'debuff', damage: second ? 15 : 12, weak: 1, vulnerable: second ? 1 : 0, name: 'Edict of Embers', nameTh: 'บัญชาเถ้าเพลิง', mechanic: 'ember' }
+}
+
+/** Read-only boss HUD data. Threshold is fixed; goal describes its current counterplay. */
+export function getBossInfo(value) {
+  const enemy = Array.isArray(value?.enemies) ? value.enemies.find(e => BOSS_IDS.includes(e.id) && e.hp > 0) : value
+  if (!enemy || !BOSS_IDS.includes(enemy.id) || enemy.hp <= 0) return null
+  const b = bossState(enemy); const second = b.phase === 2
+  const common = { id: enemy.id, uid: enemy.uid, phase: b.phase, awakening: b.awakening, thresholdHp: Math.floor(enemy.maxHp / 2), thresholdPercent: 50, danger: false, phaseWarning: 'At 50% HP, a warning turn precedes phase two.', phaseWarningTh: 'เมื่อชีวิตเหลือ 50% จะมีเทิร์นเตือนก่อนระยะที่สอง' }
+  if (enemy.id === 'rootwarden') return { ...common, rootsAlive: b.rootsAlive, phaseName: second ? 'Heartwood Unbound' : 'The Root Conduit', phaseNameTh: second ? 'แก่นพฤกษาปลดผนึก' : 'สายธารพลังรากไม้', label: b.awakening ? 'Roots regrow — warning turn' : b.phaseTurn % 3 === 1 ? 'Charged slam' : 'Root conduit', labelTh: b.awakening ? 'รากงอกใหม่ — เทิร์นเตือน' : b.phaseTurn % 3 === 1 ? 'เตรียมฟาดรากไม้' : 'สายธารพลังราก', description: 'Two roots power the charged slam. Phase two regrows them once.', descriptionTh: 'รากสองรากเสริมพลังท่าฟาด ระยะที่สองทำให้รากงอกใหม่หนึ่งครั้ง', counterplay: 'Target the roots. Each destroyed root weakens the slam; destroy both to cancel it. Defeating the guardian also withers its roots.', counterplayTh: 'โจมตีรากไม้ แต่ละรากที่ถูกทำลายลดพลังท่าฟาด ทำลายทั้งสองเพื่อยกเลิกท่า เมื่อผู้พิทักษ์พ่ายรากจะเหี่ยวตาม', danger: !b.awakening && b.phaseTurn % 3 === 1 && b.rootsAlive > 0, goal: { value: b.rootsAlive || 0, max: 2, label: 'Living roots', labelTh: 'รากที่เหลือ' } }
+  if (enemy.id === 'tidequeen') {
+    const amount = second ? 3 : 2; const blockModifier = b.tide === 'high' ? -amount : amount
+    return { ...common, tide: b.tide, blockModifier, barrier: b.tide === 'high' ? second ? 12 : 8 : 0, phaseName: second ? 'Stormtide Ascendant' : 'The Moonlit Tide', phaseNameTh: second ? 'พายุคลื่นผงาด' : 'เกลียวคลื่นจันทรา', label: b.tide === 'high' ? 'High Tide' : 'Low Tide', labelTh: b.tide === 'high' ? 'น้ำขึ้น' : 'น้ำลง', description: `Tides alternate after her actions. High tide grants her ${second ? 12 : 8} Block and reduces card Block by ${amount}; low tide adds ${amount} card Block.`, descriptionTh: `น้ำขึ้นลงสลับหลังราชินีกระทำ น้ำขึ้นมอบเกราะ ${second ? 12 : 8} แก่ราชินีและลดเกราะจากไพ่ ${amount} น้ำลงเพิ่มเกราะจากไพ่ ${amount}`, counterplay: 'Use low tide to defend efficiently. Save heavy attacks or piercing for when her high-tide barrier falls. Potions and relic Block ignore the tide.', counterplayTh: 'ใช้น้ำลงเพื่อป้องกันอย่างคุ้มค่า เก็บท่าหนักหรือท่าทะลุเกราะไว้เมื่อเกราะน้ำขึ้นหาย เกราะจากยาและวัตถุวิเศษไม่ได้รับผล', danger: !b.awakening && b.tide === 'high', goal: { value: blockModifier, max: amount, label: 'Card Block modifier', labelTh: 'เกราะจากไพ่เปลี่ยนแปลง' } }
+  }
+  const names = { wrath: ['Wrath', 'โทสะ'], veil: ['Veil', 'ม่านพักตร์'], ember: ['Ember', 'เถ้าเพลิง'] }
+  const stance = b.stance || 'wrath'
+  return { ...common, stance, phaseName: second ? 'Crownfire Unbound' : 'Council of Crowns', phaseNameTh: second ? 'เพลิงมงกุฎปลดผนึก' : 'สภามงกุฎ', label: `${names[stance][0]} Stance`, labelTh: `ท่า${names[stance][1]}`, description: 'Crowns rotate Wrath → Veil → Ember: three strikes, Block and Strength, then a weakening attack. Phase two strengthens the same readable cycle.', descriptionTh: 'มงกุฎหมุน โทสะ → ม่านพักตร์ → เถ้าเพลิง โจมตีสามครั้ง สร้างเกราะและพลัง แล้วโจมตีให้อ่อนแรง ระยะที่สองเพิ่มพลังในวงจรเดิม', counterplay: 'Prepare Block for Wrath, attack or build powers during Veil, and use Weak before the next strike. Phase two begins with a warning turn.', counterplayTh: 'เตรียมเกราะรับโทสะ โจมตีหรือเพิ่มพลังระหว่างม่านพักตร์ และใช้อ่อนแรงก่อนการโจมตี ระยะที่สองเริ่มด้วยเทิร์นเตือน', danger: !b.awakening && stance === 'wrath', goal: { value: HEAD_STANCES.indexOf(stance) + 1, max: 3, label: 'Crown in rotation', labelTh: 'ลำดับมงกุฎ' } }
+}
+
+export function getIntent(enemy, playerStatuses = {}) {
+  if (!enemy || enemy.hp <= 0) return { type: 'dead', damage: 0, block: 0, label: 'Defeated', labelTh: 'ปราบแล้ว', icon: 'check' }
+  const base = intentTemplate(enemy)
   const statuses = enemy.statuses || emptyStatuses()
-  const damage = base.damage ? damageValue(base.damage + (enemy.attackBonus || 0), statuses, {}, enemy.damageMultiplier || 1) : 0
+  const damage = base.damage ? damageValue(base.damage + (enemy.attackBonus || 0), statuses, playerStatuses, enemy.damageMultiplier || 1) : 0
   const result = { ...base, damage, hits: base.hits || 1, block: base.block || 0 }
   if (base.type === 'attack') Object.assign(result, { label: `Attack ${damage}${base.hits ? ` × ${base.hits}` : ''}`, labelTh: `โจมตี ${damage}${base.hits ? ` × ${base.hits}` : ''}`, icon: 'sword' })
   if (base.type === 'defend') Object.assign(result, { label: `Guard ${base.block}`, labelTh: `เกราะ ${base.block}`, icon: 'shield' })
   if (base.type === 'buff') Object.assign(result, { label: `Empower +${base.strength}${base.block ? ` · Guard ${base.block}` : ''}`, labelTh: `เพิ่มพลัง +${base.strength}${base.block ? ` · เกราะ ${base.block}` : ''}`, icon: 'flame' })
   if (base.type === 'debuff') Object.assign(result, { label: [damage ? `Attack ${damage}` : '', base.weak ? `Weaken ${base.weak}` : '', base.vulnerable ? `Expose ${base.vulnerable}` : ''].filter(Boolean).join(' · '), labelTh: [damage ? `โจมตี ${damage}` : '', base.weak ? `อ่อนแรง ${base.weak}` : '', base.vulnerable ? `เปราะบาง ${base.vulnerable}` : ''].filter(Boolean).join(' · '), icon: 'eye' })
   if (base.type === 'heal') Object.assign(result, { label: `Restore ${base.heal} HP${base.block ? ` · Guard ${base.block}` : ''}`, labelTh: `ฟื้นชีวิต ${base.heal}${base.block ? ` · เกราะ ${base.block}` : ''}`, icon: 'heart' })
+  result.name = base.name || result.label; result.nameTh = base.nameTh || result.labelTh
   return result
 }
 
@@ -350,7 +396,58 @@ export function getAvailableNodes(s) {
 function makeEnemy(s, id, scale = 0) {
   const source = ENEMIES[id]
   const difficulty = getDifficulty(s); const hp = Math.max(1, Math.round((source.hp + scale) * difficulty.enemyHpMultiplier))
-  return { uid: `e${s.nextUid++}`, id, name: source.name, nameTh: source.nameTh, art: source.art, hp, maxHp: hp, block: 0, statuses: emptyStatuses(), intentIndex: 0, attackBonus: 0, damageMultiplier: difficulty.enemyDamageMultiplier }
+  const enemy = { uid: `e${s.nextUid++}`, id, name: source.name, nameTh: source.nameTh, art: source.art, hp, maxHp: hp, block: 0, statuses: emptyStatuses(), intentIndex: 0, attackBonus: 0, damageMultiplier: difficulty.enemyDamageMultiplier }
+  if (BOSS_IDS.includes(id)) enemy.boss = initialBoss(enemy)
+  return enemy
+}
+function growRoots(s, boss) {
+  s.enemies = s.enemies.filter(enemy => enemy.summonerUid !== boss.uid)
+  for (let i = 0; i < 2; i++) {
+    const root = makeEnemy(s, 'rootbud', boss.boss.phase === 2 ? 2 : 0)
+    root.summonerUid = boss.uid; s.enemies.push(root)
+  }
+  boss.boss.rootsAlive = 2
+}
+function bossEvent(enemy, type, extra = {}) {
+  const info = getBossInfo(enemy)
+  return { uid: enemy.uid, type, phase: enemy.boss.phase, name: info?.phaseName || enemy.name, nameTh: info?.phaseNameTh || enemy.nameTh, ...extra }
+}
+function syncBosses(s, events = []) {
+  for (const enemy of s.enemies.filter(e => BOSS_IDS.includes(e.id))) {
+    if (!enemy.boss) enemy.boss = initialBoss(enemy)
+    if (enemy.hp <= 0) {
+      for (const root of s.enemies.filter(e => e.summonerUid === enemy.uid)) root.hp = 0
+      enemy.boss.rootsAlive = 0
+      continue
+    }
+    if (enemy.id === 'rootwarden') {
+      const alive = s.enemies.filter(e => e.summonerUid === enemy.uid && e.hp > 0).length
+      if (alive !== enemy.boss.rootsAlive) events.push(bossEvent(enemy, 'roots', { rootsAlive: alive }))
+      enemy.boss.rootsAlive = alive
+    }
+    if (enemy.boss.phase === 1 && enemy.hp <= Math.floor(enemy.maxHp / 2)) {
+      Object.assign(enemy.boss, { phase: 2, transitioned: true, awakening: true, phaseTurn: 0 })
+      if (enemy.id === 'rootwarden') growRoots(s, enemy)
+      if (enemy.id === 'sovereign') enemy.boss.stance = 'wrath'
+      events.push(bossEvent(enemy, 'phase', { awakening: true }))
+      log(s, `${enemy.name} enters phase two. A warning turn gives you time to prepare.`)
+    }
+  }
+}
+function advanceBoss(s, enemy, events) {
+  if (!enemy.boss) return
+  if (enemy.boss.awakening) { enemy.boss.awakening = false; return }
+  enemy.boss.phaseTurn += 1
+  if (enemy.id === 'tidequeen') {
+    enemy.boss.tide = enemy.boss.tide === 'high' ? 'low' : 'high'
+    enemy.block = enemy.boss.tide === 'high' ? enemy.boss.phase === 2 ? 12 : 8 : 0
+    events.push(bossEvent(enemy, 'tide', { tide: enemy.boss.tide, block: enemy.block }))
+    log(s, `${enemy.boss.tide === 'high' ? 'High' : 'Low'} tide: card Block ${enemy.boss.tide === 'high' ? '-' : '+'}${enemy.boss.phase === 2 ? 3 : 2}.`)
+  }
+  if (enemy.id === 'sovereign') {
+    enemy.boss.stance = HEAD_STANCES[enemy.boss.phaseTurn % 3]
+    events.push(bossEvent(enemy, 'stance', { stance: enemy.boss.stance }))
+  }
 }
 const ENCOUNTERS = [
   [['rakshasa'], ['shadow'], ['naga'], ['shadow', 'thornling'], ['rakshasa', 'naga'], ['thornling', 'shadow'], ['naga', 'thornling'], ['rakshasa', 'shadow'], ['naga']],
@@ -373,6 +470,8 @@ function beginBattle(s, type) {
   if (type === 'boss') s.enemies = [makeEnemy(s, ['rootwarden', 'tidequeen', 'sovereign'][s.act - 1])]
   else if (type === 'elite') s.enemies = [makeEnemy(s, ['guardian', 'stormdrake', 'ironrakshasa'][s.act - 1], stage)]
   else s.enemies = ENCOUNTERS[s.act - 1][stage - 1].map(id => makeEnemy(s, id, stage === 1 ? 0 : stage - 1))
+  if (type === 'boss' && s.enemies[0].id === 'rootwarden') growRoots(s, s.enemies[0])
+  if (type === 'boss' && s.enemies[0].id === 'tidequeen') s.enemies[0].block = 8
   if (hasRelic(s, 'nagaPearl')) for (const enemy of s.enemies) enemy.statuses.weak = 2
   if (hasRelic(s, 'emberBloom')) for (const enemy of s.enemies) enemy.statuses.poison = 2
   draw(s, Math.max(0, 5 + (hasRelic(s, 'windBell') ? 1 : 0) - s.hand.length))
@@ -414,6 +513,8 @@ function finishBattle(s) {
   if (s.hp <= 0) {
     s.phase = 'defeat'; log(s, 'Your journey ends here. A new legend awaits.'); effect(s, 'defeat'); return true
   }
+  // Summoned roots wither with their guardian; they never hold boss rewards hostage.
+  for (const enemy of s.enemies.filter(e => e.hp <= 0 && BOSS_IDS.includes(e.id))) for (const root of s.enemies.filter(e => e.summonerUid === enemy.uid)) root.hp = 0
   if (s.enemies.some(e => e.hp > 0)) return false
   s.stats.battlesWon += 1
   const elite = s.currentNode.endsWith('-elite')
@@ -582,7 +683,14 @@ export function migrateRun(saved) {
       if (!e || !Object.hasOwn(ENEMIES, e.id) || !Number.isFinite(e.hp) || !Number.isFinite(e.maxHp) || e.hp < 0 || e.hp > e.maxHp || e.maxHp <= 0) return null
       const id = saved.version === 1 && s.floor === 7 && e.id === 'sovereign' ? 'rootwarden' : e.id
       const source = ENEMIES[id]
-      s.enemies.push({ uid: typeof e.uid === 'string' ? e.uid : `me${s.enemies.length}`, id, name: source.name, nameTh: source.nameTh, art: source.art, hp: Math.floor(e.hp), maxHp: Math.floor(e.maxHp), block: Number.isFinite(e.block) ? Math.max(0, Math.floor(e.block)) : 0, statuses: cleanStatuses(e.statuses), intentIndex: Number.isInteger(e.intentIndex) && e.intentIndex >= 0 ? e.intentIndex : 0, attackBonus: Number.isFinite(e.attackBonus) ? Math.max(0, e.attackBonus) : 0, damageMultiplier: Number.isFinite(e.damageMultiplier) && e.damageMultiplier > 0 ? Math.min(3, e.damageMultiplier) : 1 })
+      const enemy = { uid: typeof e.uid === 'string' ? e.uid : `me${s.enemies.length}`, id, name: source.name, nameTh: source.nameTh, art: source.art, hp: Math.floor(e.hp), maxHp: Math.floor(e.maxHp), block: Number.isFinite(e.block) ? Math.max(0, Math.floor(e.block)) : 0, statuses: cleanStatuses(e.statuses), intentIndex: Number.isInteger(e.intentIndex) && e.intentIndex >= 0 ? e.intentIndex : 0, attackBonus: Number.isFinite(e.attackBonus) ? Math.max(0, e.attackBonus) : 0, damageMultiplier: Number.isFinite(e.damageMultiplier) && e.damageMultiplier > 0 ? Math.min(3, e.damageMultiplier) : 1 }
+      if (BOSS_IDS.includes(id)) {
+        enemy.boss = { ...initialBoss(enemy), phase: [1, 2].includes(e.boss?.phase) ? e.boss.phase : initialBoss(enemy).phase, phaseTurn: Number.isInteger(e.boss?.phaseTurn) && e.boss.phaseTurn >= 0 ? Math.min(100000, e.boss.phaseTurn) : 0, awakening: Boolean(e.boss?.awakening), tide: e.boss?.tide === 'low' ? 'low' : 'high', stance: HEAD_STANCES.includes(e.boss?.stance) ? e.boss.stance : 'wrath' }
+        enemy.boss.transitioned = enemy.boss.phase === 2
+        if (!e.boss && enemy.boss.phase === 2) enemy.boss.awakening = true
+      }
+      if (id === 'rootbud' && typeof e.summonerUid === 'string') enemy.summonerUid = e.summonerUid
+      s.enemies.push(enemy)
     }
     if (new Set(s.enemies.map(e => e.uid)).size !== s.enemies.length) return null
     if (s.hp === 0 && s.phase !== 'defeat') return null
@@ -599,6 +707,13 @@ export function migrateRun(saved) {
     if (s.phase === 'victory' && saved.version >= 2 && s.floor !== MAX_FLOORS) return null
     const usedIds = [...s.deck, ...s.enemies].map(item => Number(item.uid.match(/(\d+)$/)?.[1]) || 0)
     s.nextUid = Math.max(Number.isInteger(saved.nextUid) ? saved.nextUid : 1, ...usedIds.map(id => id + 1))
+    if (s.enemies.some(e => e.id === 'rootbud' && !s.enemies.some(b => b.id === 'rootwarden' && b.uid === e.summonerUid))) return null
+    for (const enemy of s.enemies.filter(e => e.id === 'rootwarden' && e.hp > 0)) {
+      // Older v4 saves have no mechanic state. Add the new encounter once;
+      // modern saves with destroyed roots must never silently regrow them.
+      if (!saved.enemies.find(e => e.uid === enemy.uid)?.boss) growRoots(s, enemy)
+    }
+    syncBosses(s)
     if (saved.version === 1 && saved.phase === 'victory') {
       leaveRoom(s)
       log(s, 'The legend continues: the thirty-stage journey now stretches beyond the forest. Your deck, health, gold, and old path are preserved.')
@@ -613,6 +728,7 @@ export function gameReducer(state, action) {
   if (action.type === 'RESTART') return createRun(action.seed, action.classId || state.classId || 'hanuman', { difficulty: action.difficulty || state.difficulty, chooseBoon: Boolean(action.chooseBoon), runId: action.runId })
   // Keep JSON persistence compatible across browsers; no Maps, Sets, or functions.
   const s = JSON.parse(JSON.stringify(state))
+  const bossEvents = []
   if (action.type === 'CHOOSE_BOON') {
     if (s.phase !== 'boon' || s.chosenBoon || !s.boonChoices.includes(action.boonId)) return state
     s.chosenBoon = action.boonId
@@ -645,8 +761,8 @@ export function gameReducer(state, action) {
       if (target.hp > 0) { target.statuses.poison += potion.poison || 0; target.statuses.weak += potion.weak || 0 }
     }
     log(s, `Used ${potion.name}.`)
-    if (s.phase === 'battle') finishBattle(s)
-    effect(s, 'potion', dealt || healed || block || potion.energy || potion.strength || potion.poison || potion.weak || 0, target?.uid || 'player', null, potion.damage && target ? [{ uid: target.uid, amount: dealt }] : [], { potionId: potion.id, potionEffect: potion.damage ? 'attack' : potion.heal ? 'heal' : potion.block ? 'block' : 'power', heal: healed, block, blocked, drawn: s.hand.length - handBefore, burn: potion.poison || 0, weak: potion.weak || 0, strength: potion.strength || 0, energyGained: potion.energy || 0, outcome: s.phase })
+    if (s.phase === 'battle') { syncBosses(s, bossEvents); finishBattle(s) }
+    effect(s, 'potion', dealt || healed || block || potion.energy || potion.strength || potion.poison || potion.weak || 0, target?.uid || 'player', null, potion.damage && target ? [{ uid: target.uid, amount: dealt, blocked }] : [], { potionId: potion.id, potionEffect: potion.damage ? 'attack' : potion.heal ? 'heal' : potion.block ? 'block' : 'power', heal: healed, block, blocked, drawn: s.hand.length - handBefore, burn: potion.poison || 0, weak: potion.weak || 0, strength: potion.strength || 0, energyGained: potion.energy || 0, outcome: s.phase, bossEvents })
     return s
   }
   if (action.type === 'PLAY_CARD') {
@@ -659,6 +775,8 @@ export function gameReducer(state, action) {
     if (c.target === 'enemy' && (!target || target.hp <= 0)) return state
     s.hand.splice(action.index, 1); s.energy -= c.cost; s.stats.cardsPlayed += 1; s.turnStats.cardsPlayed += 1
     const isAttack = c.type === 'attack'; const heroId = getClass(s).id
+    const bossInfo = getBossInfo(s)
+    const tideModifier = bossInfo?.id === 'tidequeen' ? bossInfo.blockModifier : 0
     const priorPowers = { ...s.powers }; const passives = []
     let total = 0; let blocked = 0; let precision = 0; let passiveDraw = 0; let passiveEnergy = 0; let relicBlock = 0
     const damageByTarget = []
@@ -673,16 +791,17 @@ export function gameReducer(state, action) {
       if (hasRelic(s, 'copperScale') && s.turnStats.attacks === 3 && !s.turnStats.copperGuardGranted) { relicBlock += 5; s.turnStats.copperGuardGranted = true }
       const blockDamage = Math.floor(s.block * (c.damagePerBlock || 0))
       for (const enemy of targets) {
-        let enemyDamage = 0
+        let enemyDamage = 0; let enemyBlocked = 0
         const conditionBonus = (enemy.statuses.poison > 0 ? c.bonusVsBurn || 0 : 0) + (enemy.statuses.weak > 0 ? c.bonusVsWeak || 0 : 0)
         const baseDamage = (c.damage || 0) + blockDamage + priorPowers.nextAttack + precision + conditionBonus
         for (let hit = 0; hit < (c.hits || 1) && enemy.hp > 0; hit++) {
           const priorBlock = enemy.block
           enemyDamage += hurt(enemy, damageValue(baseDamage, s.statuses, enemy.statuses), Boolean(c.armorPiercing))
-          blocked += priorBlock - enemy.block
+          enemyBlocked += priorBlock - enemy.block
         }
+        blocked += enemyBlocked
         total += enemyDamage
-        damageByTarget.push({ uid: enemy.uid, amount: enemyDamage })
+        damageByTarget.push({ uid: enemy.uid, amount: enemyDamage, blocked: enemyBlocked })
       }
       s.powers.nextAttack = 0
       s.stats.damageDealt += total
@@ -693,7 +812,7 @@ export function gameReducer(state, action) {
       if (hasRelic(s, 'moonInk') && !s.turnStats.moonInkUsed) { relicBlock += 3; s.turnStats.moonInkUsed = true }
     }
     if (c.exhaust && hasRelic(s, 'ashCharm')) relicBlock += 3
-    const blockGained = (c.block ? Math.max(0, c.block + priorPowers.dexterity) : 0) + (isAttack ? priorPowers.blockOnAttack : 0) + relicBlock
+    const blockGained = (c.block ? Math.max(0, c.block + priorPowers.dexterity + tideModifier) : 0) + (isAttack ? priorPowers.blockOnAttack : 0) + relicBlock
     s.block += blockGained
     if (c.strength) s.statuses.strength += c.strength
     s.energy += (c.energy || 0) + passiveEnergy
@@ -719,8 +838,9 @@ export function gameReducer(state, action) {
     // A card is in play while resolving: it cannot draw itself from discard.
     ;(c.exhaust ? s.exhaust : s.discard).push(ownedCard)
     log(s, `${c.name}${total ? ` deals ${total} damage` : blockGained ? ` grants ${blockGained} Block` : restored ? ` restores ${restored} HP` : ' played'}.`)
+    syncBosses(s, bossEvents)
     finishBattle(s)
-    effect(s, isAttack ? 'attack' : blockGained ? 'block' : c.heal ? 'heal' : 'power', isAttack ? total : blockGained || restored || c.strength || 0, c.target === 'self' ? 'player' : target?.uid ?? null, c.id, damageByTarget, { hits: c.hits || 1, blocked, outcome: s.phase, heal: restored, block: blockGained, drawn, burn: burnApplied, energyGained: (c.energy || 0) + passiveEnergy, passives })
+    effect(s, isAttack ? 'attack' : blockGained ? 'block' : c.heal ? 'heal' : 'power', isAttack ? total : blockGained || restored || c.strength || 0, c.target === 'self' ? 'player' : target?.uid ?? null, c.id, damageByTarget, { hits: c.hits || 1, blocked, outcome: s.phase, heal: restored, block: blockGained, drawn, burn: burnApplied, energyGained: (c.energy || 0) + passiveEnergy, passives, tideModifier, bossEvents })
     return s
   }
 
@@ -739,7 +859,7 @@ export function gameReducer(state, action) {
     if (s.statuses.weak > 0) s.statuses.weak -= 1
     const priorVulnerable = s.statuses.vulnerable
     const sequence = []; let totalDamage = 0; let totalBlocked = 0
-    const recordEnemyTurn = () => effect(s, 'enemyAttack', totalDamage, 'player', null, [{ uid: 'player', amount: totalDamage }], { blocked: totalBlocked, sequence, outcome: s.phase })
+    const recordEnemyTurn = () => effect(s, 'enemyAttack', totalDamage, 'player', null, [{ uid: 'player', amount: totalDamage, blocked: totalBlocked }], { blocked: totalBlocked, sequence, outcome: s.phase, bossEvents })
     // Burn bypasses Block and decays by one at the beginning of an enemy turn.
     for (const enemy of s.enemies.filter(e => e.hp > 0)) {
       if (enemy.statuses.poison > 0) {
@@ -749,16 +869,16 @@ export function gameReducer(state, action) {
         log(s, `${enemy.name} takes ${burn} Burn damage.`)
       }
     }
+    syncBosses(s, bossEvents)
     if (finishBattle(s)) { recordEnemyTurn(); return s }
     for (const enemy of s.enemies.filter(e => e.hp > 0)) {
-      const intent = getIntent(enemy)
+      const intent = getIntent(enemy, s.statuses)
       enemy.block = 0
       let dealt = 0; let absorbed = 0
       if (intent.damage) {
-        const template = ENEMIES[enemy.id].pattern[enemy.intentIndex % ENEMIES[enemy.id].pattern.length]
         for (let hit = 0; hit < intent.hits && s.hp > 0; hit++) {
           const priorBlock = s.block
-          dealt += hurt(s, damageValue(template.damage + (enemy.attackBonus || 0), enemy.statuses, s.statuses, enemy.damageMultiplier || 1))
+          dealt += hurt(s, intent.damage)
           absorbed += priorBlock - s.block
         }
         totalDamage += dealt
@@ -767,7 +887,8 @@ export function gameReducer(state, action) {
       }
       let healed = 0
       if (s.hp > 0 && intent.heal) { healed = Math.min(intent.heal, enemy.maxHp - enemy.hp); enemy.hp += healed }
-      sequence.push({ uid: enemy.uid, target: 'player', type: intent.type, damage: dealt, blocked: absorbed, block: intent.block || 0, heal: healed, strength: intent.strength || 0, weak: intent.weak || 0, vulnerable: intent.vulnerable || 0, hits: intent.hits })
+      const step = { uid: enemy.uid, target: 'player', type: intent.type, damage: dealt, blocked: absorbed, block: intent.block || 0, heal: healed, strength: intent.strength || 0, weak: intent.weak || 0, vulnerable: intent.vulnerable || 0, hits: intent.hits, name: intent.name, nameTh: intent.nameTh, mechanic: intent.mechanic || null }
+      sequence.push(step)
       if (s.hp <= 0) { finishBattle(s); recordEnemyTurn(); return s }
       if (intent.block) enemy.block = intent.block
       if (intent.strength) enemy.statuses.strength += intent.strength
@@ -776,6 +897,9 @@ export function gameReducer(state, action) {
       if (enemy.statuses.weak) enemy.statuses.weak -= 1
       if (enemy.statuses.vulnerable) enemy.statuses.vulnerable -= 1
       enemy.intentIndex += 1
+      advanceBoss(s, enemy, bossEvents)
+      // A newly arriving high tide is part of this action's visible Block gain.
+      if (enemy.id === 'tidequeen') step.block = enemy.block
     }
     if (priorVulnerable > 0) s.statuses.vulnerable = Math.max(0, s.statuses.vulnerable - 1)
     const retainedLimit = (getClass(s).id === 'phisuea' ? 6 : 0) + (hasRelic(s, 'tideShell') ? 3 : 0)

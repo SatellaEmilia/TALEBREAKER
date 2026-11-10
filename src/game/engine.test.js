@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ACTS, BOONS, CARDS, CLASSES, DIFFICULTIES, ENEMIES, MAP_NODES, MAX_FLOORS, POTIONS, RELICS, createRun as createCampaignRun, gameReducer, getAct, getAvailableNodes, getCard, getCardPool, getClass, getDifficulty, getIntent, getMapNodes, getPotion, migrateRun } from './engine.js'
+import { ACTS, BOONS, CARDS, CLASSES, DIFFICULTIES, ENEMIES, MAP_NODES, MAX_FLOORS, POTIONS, RELICS, createRun as createCampaignRun, gameReducer, getAct, getAvailableNodes, getBossInfo, getCard, getCardPool, getClass, getDifficulty, getIntent, getMapNodes, getPotion, migrateRun } from './engine.js'
 
 // Small rule fixtures use the preserved legacy map so each room can be selected
 // by a fixed ID. The full-campaign controller below uses the production graph.
@@ -142,7 +142,7 @@ test('all-target attacks expose actual HP damage per enemy after Block', () => {
   s = injectedCard(s, 'tempest')
   s = act(s, 'PLAY_CARD', { index: 0 })
   assert.equal(s.lastEffect.amount, 16)
-  assert.deepEqual(s.lastEffect.targets, [{ uid: s.enemies[0].uid, amount: 10 }, { uid: 'second-enemy', amount: 6 }])
+  assert.deepEqual(s.lastEffect.targets, [{ uid: s.enemies[0].uid, amount: 10, blocked: 0 }, { uid: 'second-enemy', amount: 6, blocked: 4 }])
 })
 
 test('starting relic grants Block at every battle, and combat Strength resets', () => {
@@ -710,6 +710,197 @@ test('v3 campaign upgrades preserve class, health, gold, deck, powers and legacy
   assert.equal(saved.removalPrice, 100); assert.equal(saved.shopRemovalUsed, true)
   const badGraph = createCampaignRun(1); badGraph.routeGraph.nodes[0].next = ['f30-impossible-boss']
   assert.equal(migrateRun(badGraph), null)
+})
+
+const bossEncounter = floor => {
+  const s = createRun(`boss-${floor}`)
+  s.phase = 'map'; s.floor = floor - 1; s.currentNode = `f${floor - 1}-camp`
+  s.path = ['f1-battle', s.currentNode]
+  s.stats.actsCleared = Math.floor((floor - 1) / 10)
+  return act(s, 'CHOOSE_NODE', { nodeId: `f${floor}-boss` })
+}
+
+test('Rootwarden roots are targetable conduits; destroying one weakens its charged attack and both cancel it', () => {
+  let s = bossEncounter(10)
+  assert.equal(s.enemies.length, 3)
+  assert.equal(getBossInfo(s).rootsAlive, 2)
+  assert.equal(getIntent(s.enemies[0]).mechanic, 'charge')
+  s.block = 100
+  s = act(s, 'END_TURN')
+  assert.equal(getIntent(s.enemies[0]).damage, 20)
+  for (const expected of [13, 0]) {
+    const root = s.enemies.find(e => e.id === 'rootbud' && e.hp > 0)
+    s = injectedCard(s, 'staff')
+    const original = structuredClone(s)
+    const prior = s
+    s = act(s, 'PLAY_CARD', { index: 0, target: root.uid })
+    assert.deepEqual(prior, original)
+    assert.equal(getIntent(s.enemies[0]).damage, expected)
+    assert.equal(s.lastEffect.bossEvents.filter(e => e.type === 'roots').length, 1)
+  }
+  assert.equal(getBossInfo(s).danger, false)
+  s.block = 0; const hp = s.hp
+  s = act(s, 'END_TURN')
+  assert.equal(s.hp, hp)
+  assert.equal(s.lastEffect.sequence.find(e => e.uid === s.enemies[0].uid).damage, 0)
+})
+
+test('every boss crosses its exact half-health boundary once, telegraphs phase two, and grants a harmless warning turn', () => {
+  for (const floor of [10, 20, 30]) {
+    let s = bossEncounter(floor)
+    const boss = s.enemies[0]; const threshold = Math.floor(boss.maxHp / 2)
+    boss.hp = threshold + 6; boss.block = 0
+    s = injectedCard(s, 'strike')
+    const original = structuredClone(s)
+    const crossed = act(s, 'PLAY_CARD', { index: 0, target: boss.uid })
+    assert.deepEqual(s, original, 'Reducer previews cannot mutate the encounter')
+    s = crossed
+    assert.equal(s.enemies[0].hp, threshold)
+    assert.equal(getBossInfo(s).phase, 2)
+    assert.equal(getBossInfo(s).awakening, true)
+    assert.equal(getIntent(s.enemies[0]).damage, 0)
+    assert.equal(s.lastEffect.bossEvents.filter(e => e.type === 'phase').length, 1)
+    const rootIds = s.enemies.filter(e => e.id === 'rootbud').map(e => e.uid)
+    s = act(injectedCard(s, 'strike'), 'PLAY_CARD', { index: 0, target: boss.uid })
+    assert.equal(s.lastEffect.bossEvents.filter(e => e.type === 'phase').length, 0)
+    assert.deepEqual(s.enemies.filter(e => e.id === 'rootbud').map(e => e.uid), rootIds)
+    if (floor === 10) assert.ok(s.enemies.filter(e => e.id === 'rootbud').every(e => e.maxHp === 12))
+    s.block = 100
+    const hp = s.hp
+    s = act(s, 'END_TURN')
+    assert.equal(s.hp, hp)
+    assert.equal(s.lastEffect.sequence.find(e => e.uid === boss.uid).damage, 0)
+    assert.equal(getBossInfo(s).awakening, false)
+    assert.equal(s.enemies[0].boss.phaseTurn, 0)
+    assert.equal(getBossInfo(s).phase, 2)
+  }
+})
+
+test('potions and Burn trigger boss phases, while lethal hits finish the encounter and wither summoned roots', () => {
+  for (const floor of [10, 20, 30]) {
+    let s = bossEncounter(floor)
+    const threshold = Math.floor(s.enemies[0].maxHp / 2)
+    s.enemies[0].hp = threshold + 18; s.enemies[0].block = 0
+    s.potions[0] = 'thunderPearl'
+    s = act(s, 'USE_POTION', { slot: 0, target: s.enemies[0].uid })
+    assert.equal(getBossInfo(s).phase, 2)
+    assert.equal(s.lastEffect.potionId, 'thunderPearl')
+    assert.equal(s.lastEffect.targets[0].blocked, 0)
+    assert.equal(s.lastEffect.bossEvents[0].type, 'phase')
+    s = bossEncounter(floor)
+    s.enemies[0].hp = threshold + 1; s.enemies[0].statuses.poison = 1; s.block = 100
+    s = act(s, 'END_TURN')
+    assert.equal(getBossInfo(s).phase, 2)
+    assert.equal(s.lastEffect.sequence[0].type, 'burn')
+    assert.equal(s.lastEffect.sequence.find(e => e.uid === s.enemies[0].uid && e.type !== 'burn').damage, 0)
+    assert.equal(s.lastEffect.bossEvents.filter(e => e.type === 'phase').length, 1)
+  }
+  let s = bossEncounter(10)
+  s.enemies[0].hp = 6; s.enemies[0].block = 0
+  s = act(injectedCard(s, 'strike'), 'PLAY_CARD', { index: 0, target: s.enemies[0].uid })
+  assert.equal(s.phase, 'relic')
+  assert.ok(s.enemies.every(e => e.hp === 0))
+  assert.equal(getBossInfo(s), null)
+  assert.equal(s.lastEffect.bossEvents.filter(e => e.type === 'phase').length, 0)
+})
+
+test('high and low tide change actual direct card Block and barriers; potion Block ignores the tide', () => {
+  let s = bossEncounter(20)
+  assert.equal(getBossInfo(s).tide, 'high'); assert.equal(s.enemies[0].block, 8)
+  s.block = 0
+  s = act(injectedCard(s, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.block, 3); assert.equal(s.lastEffect.tideModifier, -2)
+  s.potions[0] = 'jadeWard'
+  s = act(s, 'USE_POTION', { slot: 0 })
+  assert.equal(s.block, 17)
+  s = act(s, 'END_TURN')
+  assert.equal(getBossInfo(s).tide, 'low'); assert.equal(s.enemies[0].block, 0)
+  s.block = 0
+  s = act(injectedCard(s, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.block, 7)
+  s.block = 100; s = act(s, 'END_TURN')
+  assert.equal(getBossInfo(s).tide, 'high'); assert.equal(s.enemies[0].block, 8)
+  assert.equal(s.lastEffect.sequence[0].block, 8)
+  s.enemies[0].hp = Math.floor(s.enemies[0].maxHp / 2) + 6; s.enemies[0].block = 0
+  s = act(injectedCard(s, 'strike'), 'PLAY_CARD', { index: 0, target: s.enemies[0].uid })
+  s.block = 0
+  s = act(injectedCard(s, 'cloudstep'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.block, 0, 'The modifier cannot turn a card into negative Block')
+  s = act(injectedCard(s, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.block, 2)
+  s.block = 100; s = act(s, 'END_TURN')
+  assert.equal(getBossInfo(s).tide, 'high', 'The warning action does not change the tide')
+  s.block = 100; s = act(s, 'END_TURN')
+  assert.equal(getBossInfo(s).tide, 'low')
+  s.block = 0; s = act(injectedCard(s, 'guard'), 'PLAY_CARD', { index: 0 })
+  assert.equal(s.block, 8)
+})
+
+test('Tenfold King crowns rotate real attack, defense, and debuff stances with matching intentions', () => {
+  let s = bossEncounter(30)
+  assert.equal(getBossInfo(s).stance, 'wrath')
+  assert.equal(getIntent(s.enemies[0]).damage, 8); assert.equal(getIntent(s.enemies[0]).hits, 3)
+  s.block = 100; s = act(s, 'END_TURN')
+  assert.equal(getBossInfo(s).stance, 'veil')
+  assert.equal(getIntent(s.enemies[0]).strength, 1)
+  s = act(s, 'END_TURN')
+  assert.equal(s.enemies[0].block, 14); assert.equal(s.enemies[0].statuses.strength, 1)
+  assert.equal(getBossInfo(s).stance, 'ember'); assert.equal(getIntent(s.enemies[0]).damage, 13)
+  s.block = 100; s = act(s, 'END_TURN')
+  assert.equal(s.statuses.weak, 1); assert.equal(getBossInfo(s).stance, 'wrath')
+  assert.equal(getIntent(s.enemies[0]).damage, 9)
+  assert.equal(s.lastEffect.bossEvents[0].stance, 'wrath')
+  assert.ok(s.lastEffect.sequence.every(e => typeof e.name === 'string' && typeof e.nameTh === 'string'))
+})
+
+test('boss saves preserve phase, roots, tide, and crown position without replaying a transition; older v4 bosses initialize safely', () => {
+  for (const floor of [10, 20, 30]) {
+    let s = bossEncounter(floor)
+    s.block = 100; s = act(s, 'END_TURN')
+    const restored = migrateRun(JSON.parse(JSON.stringify(s)))
+    assert.ok(restored)
+    assert.deepEqual(restored.enemies, s.enemies)
+    assert.deepEqual(getBossInfo(restored), getBossInfo(s))
+    if (floor === 10) {
+      for (const root of s.enemies.filter(e => e.id === 'rootbud')) root.hp = 0
+      s.block = 100; s = act(s, 'END_TURN')
+      const withoutRoots = migrateRun(JSON.parse(JSON.stringify(s)))
+      assert.equal(getBossInfo(withoutRoots).rootsAlive, 0)
+      assert.equal(withoutRoots.enemies.filter(e => e.id === 'rootbud' && e.hp > 0).length, 0)
+    }
+    s.enemies[0].hp = Math.floor(s.enemies[0].maxHp / 2) + 18; s.enemies[0].block = 0
+    s.potions[0] = 'thunderPearl'
+    s = act(s, 'USE_POTION', { slot: 0, target: s.enemies[0].uid })
+    const phaseTwo = migrateRun(JSON.parse(JSON.stringify(s)))
+    assert.ok(phaseTwo)
+    assert.equal(getBossInfo(phaseTwo).phase, 2)
+    assert.equal(getBossInfo(phaseTwo).awakening, true)
+    assert.deepEqual(phaseTwo.enemies, s.enemies)
+    const continued = act(phaseTwo, 'END_TURN')
+    assert.equal(continued.lastEffect.bossEvents.filter(e => e.type === 'phase').length, 0)
+    const old = bossEncounter(floor)
+    old.enemies = old.enemies.filter(e => e.id !== 'rootbud')
+    delete old.enemies[0].boss
+    const legacy = migrateRun(JSON.parse(JSON.stringify(old)))
+    assert.ok(legacy); assert.equal(getBossInfo(legacy).phase, 1)
+    assert.equal(legacy.hp, old.hp); assert.deepEqual(legacy.deck, old.deck)
+    if (floor === 10) assert.equal(getBossInfo(legacy).rootsAlive, 2)
+  }
+})
+
+test('per-target absorption remains exact across a phase transition and intent includes player Vulnerable when requested', () => {
+  let s = bossEncounter(20)
+  const boss = s.enemies[0]
+  boss.hp = Math.floor(boss.maxHp / 2) + 10; boss.block = 3
+  s = act(injectedCard(s, 'staff'), 'PLAY_CARD', { index: 0, target: boss.uid })
+  assert.deepEqual(s.lastEffect.targets, [{ uid: boss.uid, amount: 10, blocked: 3 }])
+  assert.equal(getBossInfo(s).phase, 2)
+  s = bossEncounter(30)
+  s.statuses.vulnerable = 1; s.block = 0
+  const intent = getIntent(s.enemies[0], s.statuses); const hp = s.hp
+  s = act(s, 'END_TURN')
+  assert.equal(hp - s.hp, intent.damage * intent.hits)
+  assert.equal(s.lastEffect.sequence[0].damage, intent.damage * intent.hits)
 })
 
 // Play full campaigns using only public actions and unmodified health/decks.

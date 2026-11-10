@@ -6,6 +6,8 @@ import "./pixel.css";
 import "./classes.css";
 import "./roguelike.css";
 import "./menu.css";
+import "./combat-guide.css";
+import "./reading.css";
 
 export const metadata: Metadata = {
   title: "WANAKHADI — Legends Reawakened",

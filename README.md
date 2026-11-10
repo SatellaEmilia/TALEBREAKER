@@ -6,6 +6,20 @@ The campaign has **30 stages across three acts, 150 original card techniques, 16
 
 Combat starts with three energy per turn, five-card draws, visible enemy intentions, Block, Strength, Weak, Vulnerable, and Burn. Win cards, spend gold, rest, and permanently upgrade techniques during a run. Elite victories offer upgraded cards and a guaranteed new relic. Battles can also drop a potion. Carry three potions and use them without spending Energy; healing potions can be used between fights. Merchants sell cards, relics and potions, and offer one paid card removal per visit with an increasing price across visits. Hanuman starts with the Immortal Spirit relic, granting three Block at the beginning of every battle; the other legends begin with their own signature relics. Completing each of the first two acts adds 12 maximum HP, restores health, increases energy per turn, and offers a choice of three relics with real passive effects.
 
+## Combat clarity and bosses
+
+Selecting a targeted card previews the actual HP damage and Block absorbed above every available enemy. Hovering or focusing cards also shows healing, Block, card draw, Energy, powers and class bonuses. Previews simulate the same immutable reducer as the committed action, including multi-hit attacks, Weak, Vulnerable, armor piercing, lifesteal, relics and boss transitions. The turn forecast resolves Burn before enemy actions and displays the HP loss if the player ends the turn now.
+
+Tap status icons, Block badges or enemy intentions for bilingual explanations and duration rules. Hold a hand card, right-click it, focus it and press **I**, or use **Inspect** to open a large readable card. Inspection never plays the card or spends Energy. A dismissible first-battle guide is saved separately from the run; Settings can replay it during any battle.
+
+All three bosses change phase once at 50% HP and announce their new pattern with a harmless preparation action:
+
+- Rootwarden summons two targetable roots that power a charged slam. Destroying roots weakens the slam; destroying both cancels it. Phase two regrows them once, and roots wither when their guardian falls.
+- Tide Queen alternates high and low tide. Direct card Block decreases at high tide and increases at low tide; potion and relic Block are unaffected. Her barrier and modifiers grow in phase two.
+- Tenfold King rotates Wrath, Veil and Ember stances, with separate multi-hit attacks, defenses and debuffs. The second phase strengthens the same visible cycle.
+
+Existing v4 saves preserve their progress and safely initialize boss mechanics on load.
+
 ## Play
 
 - Click or tap a card. Cards that target an enemy—including the Enchanted Melody skill—then require you to select an enemy. Self-targeted cards resolve immediately; all-enemy attacks affect every living opponent.
@@ -43,7 +57,7 @@ Open the local URL printed by the development server. The portable development p
 
 ```sh
 npm run build
-node --test src/game/engine.test.js src/game/journey.test.js
+node --test src/game/engine.test.js src/game/journey.test.js src/game/preview.test.js
 npx tsc --noEmit
 ```
 
@@ -59,6 +73,8 @@ Built with React, Vinext/Vite, CSS, Lucide icons, and Web Audio, with a Cloudfla
 | `app/game.jsx` | Game interface, dialogs, controls, and browser save handling |
 | `app/globals.css` | Layout, typography, illustration layers, and visual effects |
 | `app/pixel.css` | Active 16-bit theme, responsive square sprite alignment, and pixel typography |
+| `app/combat-guide.jsx`, `app/reading.css` | Damage forecasts, status explanations, card inspection, tutorial and boss indicators |
+| `src/game/preview.js` | Read-only outcome forecasts and bilingual status rules |
 | `app/combat-fx.jsx` | Low-resolution canvas particles, stepped slashes, and combat feedback |
 | `app/legend-ui.jsx` | Class selection and searchable card collection |
 | `app/classes.css` | Responsive legend and library presentation |

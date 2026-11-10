@@ -1,18 +1,22 @@
 "use client";
 
-import { createContext, useContext, useEffect, useReducer, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, ChevronRight, Coins, Compass, Crown, Flame, Heart, HelpCircle, Layers, Moon, RotateCcw, ScrollText, Settings2, Shield, Skull, Sparkles, Swords, Tent, Volume2, VolumeX, Wind, X, Zap } from 'lucide-react';
-import { CLASSES, MAX_FLOORS, ACTS, RELICS, POTIONS, BOONS, DIFFICULTIES, createRun, gameReducer, getAvailableNodes, getMapNodes, getCard, getIntent, getAct, getClass, migrateRun } from '../src/game/engine';
+import { CLASSES, MAX_FLOORS, ACTS, RELICS, POTIONS, BOONS, DIFFICULTIES, createRun, gameReducer, getAvailableNodes, getMapNodes, getCard, getIntent, getBossInfo, getAct, getClass, migrateRun } from '../src/game/engine';
+import { previewCard, previewPotion, previewEndTurn, STATUS_RULES } from '../src/game/preview';
 import { audioManager } from '../src/game/audio';
 import CombatFX from './combat-fx';
 import { LegendRoster, TechniqueLibrary, heroImage, cardArtwork } from './legend-ui';
 import { JourneyMap, PotionBelt, RelicShelf, MerchantExtras, StartingBlessing } from './journey-ui';
 import { GameMenu, RunHistory } from './run-meta';
+import { CombatForecast, BossBanner, StatusExplanation, BattleTutorial } from './combat-guide';
 import { animateAttack, animateSkill, animateCardDeparture, shakeStage, prefersReducedMotion } from '../src/game/motion';
 
 const SAVE_KEY = 'wanakhadi.run.v4';
 const HISTORY_KEY = 'wanakhadi.history.v1';
 const ActiveLegendContext = createContext('hanuman');
+const CardInspectionContext = createContext(null);
+const TUTORIAL_KEY = 'wanakhadi.tutorial.v1';
 const ICONS = { sword: Swords, shield: Shield, wind: Wind, flame: Flame, heart: Heart, sun: Sparkles, music: Wind, moon: Moon, eye: Sparkles };
 const LORE = [
   { title: 'Hanuman', thai: 'หนุมาน', subtitle: 'THE IMMORTAL WARRIOR', text: 'The white monkey warrior of the Ramakien inspires our first hero. His courage, resourcefulness, and extraordinary feats become the foundation of a deck built around movement and decisive attacks.', textTh: 'หนุมาน วานรเผือกจากรามเกียรติ์ เป็นแรงบันดาลใจให้วีรบุรุษคนแรกของเกม ความกล้าหาญ ไหวพริบ และฤทธิ์เดชของเขาถ่ายทอดเป็นสำรับที่เน้นความคล่องตัวและการโจมตีอย่างเฉียบขาด', image: 'hanuman.png' },
@@ -20,14 +24,18 @@ const LORE = [
   { title: 'The Guardians', thai: 'เหล่าผู้พิทักษ์', subtitle: 'ORNAMENT, POWER & MYSTERY', text: 'Thai yaksha imagery inspires these imposing guardians. Their names, combat patterns, and role in this journey are original game creations. Study their intentions before committing your energy.', textTh: 'รูปลักษณ์ยักษ์ในศิลปะไทยเป็นแรงบันดาลใจให้ผู้พิทักษ์เหล่านี้ ชื่อ รูปแบบการต่อสู้ และบทบาทในการเดินทาง เป็นสิ่งที่แต่งขึ้นสำหรับเกม สังเกตเจตนาของศัตรูก่อนใช้พลังงาน', image: 'yaksha.png' },
 ];
 
-function Card({ instance, lang, onClick, disabled, selected, compact, index, heroClass }) {
+function Card({ instance, lang, onClick, disabled, selected, compact, index, heroClass, onPeek }) {
   const activeLegend = useContext(ActiveLegendContext);
+  const inspector = useContext(CardInspectionContext);
+  const holdTimer = useRef(null), held = useRef(false), holdOrigin = useRef(null);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
   const card = getCard(instance);
   if (!card) return null;
   const Icon = ICONS[card.icon] || Sparkles;
   const collection = getClass(card.classId);
   const CardTag = onClick ? 'button' : 'article';
-  return <CardTag className={`game-card ${card.type} ${card.rarity} ${compact ? 'compact' : ''} ${card.description.length > 100 || card.descriptionTh.length > 110 ? 'long-description' : ''} ${selected ? 'armed' : ''} ${disabled ? 'unplayable' : ''}`} data-card-uid={instance?.uid} data-card-id={card.id} onClick={onClick} disabled={disabled} aria-pressed={selected || undefined} aria-label={`${lang === 'th' ? card.nameTh : card.name}, ${card.cost} energy. ${lang === 'th' ? card.descriptionTh : card.description}`} onPointerMove={event => { if (disabled || !onClick || event.pointerType === 'touch') return; const rect = event.currentTarget.getBoundingClientRect(); event.currentTarget.style.setProperty('--tilt-x', `${(event.clientY - rect.top - rect.height / 2) / -28}deg`); event.currentTarget.style.setProperty('--tilt-y', `${(event.clientX - rect.left - rect.width / 2) / 22}deg`); }} onPointerLeave={event => { event.currentTarget.style.setProperty('--tilt-x', '0deg'); event.currentTarget.style.setProperty('--tilt-y', '0deg'); }} style={{ '--card-angle': `${index == null ? 0 : (index - 2) * 2.3}deg`, '--card-offset': `${index == null ? 0 : Math.abs(index - 2) * 6}px`, '--deal-order': index || 0 }}>
+  const inspect = () => inspector?.(instance, heroClass || activeLegend);
+  return <CardTag className={`game-card ${card.type} ${card.rarity} ${compact ? 'compact' : ''} ${card.description.length > 100 || card.descriptionTh.length > 110 ? 'long-description' : ''} ${selected ? 'armed' : ''} ${disabled ? 'unplayable' : ''}`} data-card-uid={instance?.uid} data-card-id={card.id} onClick={event => { if (held.current) { held.current = false; event.preventDefault(); return; } if (!disabled) onClick?.(event); }} disabled={index == null && disabled} aria-disabled={disabled || undefined} aria-pressed={selected || undefined} aria-label={`${lang === 'th' ? card.nameTh : card.name}, ${card.cost} ${lang === 'th' ? 'พลังงาน' : 'energy'}. ${lang === 'th' ? card.descriptionTh : card.description}`} onPointerDown={event => { if (!inspector || index == null || event.button !== 0) return; held.current = false; holdOrigin.current = { x: event.clientX, y: event.clientY }; holdTimer.current = setTimeout(() => { held.current = true; inspect(); }, 480); }} onPointerUp={() => clearTimeout(holdTimer.current)} onPointerCancel={() => { clearTimeout(holdTimer.current); holdOrigin.current = null; }} onContextMenu={event => { if (inspector && index != null) { event.preventDefault(); clearTimeout(holdTimer.current); inspect(); } }} onKeyDown={event => { if (inspector && index != null && (event.key.toLowerCase() === 'i' || event.key === 'ContextMenu')) { event.preventDefault(); inspect(); } }} onPointerEnter={() => onPeek?.(index)} onFocus={() => onPeek?.(index)} onBlur={() => onPeek?.(null)} onPointerMove={event => { if (holdOrigin.current && Math.hypot(event.clientX - holdOrigin.current.x, event.clientY - holdOrigin.current.y) > 10) clearTimeout(holdTimer.current); if (disabled || !onClick || event.pointerType === 'touch') return; const rect = event.currentTarget.getBoundingClientRect(); event.currentTarget.style.setProperty('--tilt-x', `${(event.clientY - rect.top - rect.height / 2) / -28}deg`); event.currentTarget.style.setProperty('--tilt-y', `${(event.clientX - rect.left - rect.width / 2) / 22}deg`); }} onPointerLeave={event => { clearTimeout(holdTimer.current); holdOrigin.current = null; onPeek?.(null); event.currentTarget.style.setProperty('--tilt-x', '0deg'); event.currentTarget.style.setProperty('--tilt-y', '0deg'); }} style={{ '--card-angle': `${index == null ? 0 : (index - 2) * 2.3}deg`, '--card-offset': `${index == null ? 0 : Math.abs(index - 2) * 6}px`, '--deal-order': index || 0 }}>
     <span className="card-corner corner-tl" /><span className="card-corner corner-tr" />
     <span className="card-cost">{card.cost}</span>
     <span className="card-art"><span className="card-art-image" style={cardArtwork(card, heroClass || activeLegend)} /><span className="art-shade" /><Icon size={24} className="card-type-icon" /></span>
@@ -47,6 +55,7 @@ function Modal({ title, eyebrow, onClose, children, wide = false }) {
     const el = panel.current;
     el?.querySelector('button')?.focus();
     function key(e) {
+      if ((e.code === 'Space' || e.key === 'Enter') && document.activeElement?.tagName === 'BUTTON') return;
       if (e.key === 'Escape') closeRef.current();
       if (e.key !== 'Tab') return;
       const items = [...(el?.querySelectorAll('button:not(:disabled),a[href],input,select,summary,[tabindex="0"]') || [])].filter(item => item.getClientRects().length > 0);
@@ -63,15 +72,15 @@ function Modal({ title, eyebrow, onClose, children, wide = false }) {
 
 function renderTechnique({ key, ...props }) { return <Card key={key || props.instance?.uid || props.instance?.id} {...props} />; }
 
-function PowerStatuses({ powers, lang }) {
+function PowerStatuses({ powers, lang, onInspect }) {
   const labels = { nextAttack: ['Next attack', 'โจมตีถัดไป'], drawOnAttack: ['Draw on attack', 'จั่วเมื่อโจมตี'], blockOnAttack: ['Guard on attack', 'เกราะเมื่อโจมตี'], burnOnAttack: ['Burn on attack', 'ไฟเมื่อโจมตี'], dexterity: ['Dexterity', 'ความคล่อง'] };
-  return <div className="statuses power-statuses">{Object.entries(powers || {}).filter(([key, value]) => labels[key] && value > 0).map(([key, value]) => <span key={key} title={labels[key][lang === 'th' ? 1 : 0]}><Sparkles size={11} />{labels[key][lang === 'th' ? 1 : 0]} {value}</span>)}</div>;
+  return <div className="statuses power-statuses">{Object.entries(powers || {}).filter(([key, value]) => labels[key] && value > 0).map(([key, value]) => <button type="button" className="status-token" key={key} onClick={event => { event.stopPropagation(); onInspect?.(key, value); }} aria-label={`${labels[key][lang === 'th' ? 1 : 0]} ${value}. ${lang === 'th' ? 'ดูคำอธิบาย' : 'Explain effect'}`}><Sparkles size={11} />{labels[key][lang === 'th' ? 1 : 0]} {value}</button>)}</div>;
 }
 
-function HealthBar({ hp, maxHp, block = 0, hero = false }) {
+function HealthBar({ hp, maxHp, block = 0, hero = false, onInspect, lang }) {
   const [trail, setTrail] = useState(hp);
   useEffect(() => { const timer = setTimeout(() => setTrail(hp), hp < trail ? 420 : 0); return () => clearTimeout(timer); }, [hp, trail]);
-  return <div className={`unit-health ${hero ? 'hero-health' : ''}`}><div className="unit-health-trail" style={{ width: `${Math.max(0, trail / maxHp) * 100}%` }} /><div className="unit-health-fill" style={{ width: `${Math.max(0, hp / maxHp) * 100}%` }} /><span><Heart size={11} fill="currentColor" />{hp}<i>/ {maxHp}</i></span>{block > 0 && <b className="block-badge"><Shield size={12} />{block}</b>}</div>;
+  return <div className={`unit-health ${hero ? 'hero-health' : ''}`}><div className="unit-health-trail" style={{ width: `${Math.max(0, trail / maxHp) * 100}%` }} /><div className="unit-health-fill" style={{ width: `${Math.max(0, hp / maxHp) * 100}%` }} /><span><Heart size={11} fill="currentColor" />{hp}<i>/ {maxHp}</i></span>{block > 0 && <button type="button" className="block-badge" onClick={event => { event.stopPropagation(); onInspect?.('block', block); }} aria-label={`${lang === 'th' ? 'เกราะ' : 'Block'} ${block}. ${lang === 'th' ? 'ดูคำอธิบาย' : 'Explain effect'}`}><Shield size={12} />{block}</button>}</div>;
 }
 
 function AnimatedNumber({ value }) {
@@ -88,8 +97,8 @@ function AnimatedNumber({ value }) {
   return shown;
 }
 
-function Statuses({ statuses }) {
-  return <div className="statuses">{Object.entries(statuses || {}).filter(([, n]) => n > 0).map(([key, n]) => <span key={key} title={key === 'poison' ? 'Burn: loses HP each turn' : key === 'weak' ? 'Weak: deals 25% less damage' : key === 'vulnerable' ? 'Vulnerable: takes 50% more damage' : 'Strength: extra attack damage'}>{key === 'strength' ? <Swords size={12} /> : key === 'poison' ? <Flame size={12} /> : <Wind size={12} />}{n}</span>)}</div>;
+function Statuses({ statuses, lang, onInspect }) {
+  return <div className="statuses">{Object.entries(statuses || {}).filter(([, n]) => n > 0).map(([key, n]) => <button type="button" key={key} className="status-token" onClick={event => { event.stopPropagation(); onInspect?.(key, n); }} aria-label={`${lang === 'th' ? STATUS_RULES[key]?.nameTh : STATUS_RULES[key]?.name} ${n}. ${lang === 'th' ? 'ดูคำอธิบาย' : 'Explain effect'}`}>{key === 'strength' ? <Swords size={12} /> : key === 'poison' ? <Flame size={12} /> : <Wind size={12} />}{n}</button>)}</div>;
 }
 
 export default function Game() {
@@ -126,6 +135,16 @@ export default function Game() {
   const [potionSlot, setPotionSlot] = useState(null);
   const [armedPotion, setArmedPotion] = useState(null);
   const [chestOpening, setChestOpening] = useState(false);
+  const [peekCard, setPeekCard] = useState(null);
+  const [forecastTarget, setForecastTarget] = useState(null);
+  const [statusDetail, setStatusDetail] = useState(null);
+  const [inspectedCard, setInspectedCard] = useState(null);
+  const [inspectedEnemy, setInspectedEnemy] = useState(null);
+  const [tutorialStep, setTutorialStep] = useState(null);
+  const [tutorialDone, setTutorialDone] = useState(false);
+  const [tutorialManual, setTutorialManual] = useState(false);
+  const [statusReturn, setStatusReturn] = useState(null);
+  const seenBossPhase = useRef(null);
   const historyRef = useRef([]);
   const turnTimeout = useRef(null);
   const toastTimeout = useRef(null);
@@ -150,6 +169,24 @@ export default function Game() {
   const legend = getClass(state.classId);
   const turnStats = state.turnStats || {};
   const giftProgress = legend.id === 'hanuman' ? `${Math.min(3, turnStats.attacks || 0)}/3 ${t('attacks', 'โจมตี')}` : legend.id === 'rama' ? t(turnStats.ramaPrecisionUsed ? 'Precision used' : 'Precision ready', turnStats.ramaPrecisionUsed ? 'ใช้เล็งศรแล้ว' : 'เล็งศรพร้อม') : legend.id === 'aphai' ? t(turnStats.aphaiEchoUsed ? 'Echo used' : 'Echo ready', turnStats.aphaiEchoUsed ? 'ใช้เสียงสะท้อนแล้ว' : 'เสียงสะท้อนพร้อม') : legend.id === 'phaen' ? t(turnStats.phaenEmberUsed ? 'Ember used' : 'Ember ready', turnStats.phaenEmberUsed ? 'ใช้เพลิงแล้ว' : 'เพลิงพร้อม') : t('Retain ≤6 Block', 'เก็บเกราะ ≤6');
+  const bossInfo = battle ? getBossInfo(state) : null;
+  const previewIndex = armed ?? peekCard;
+  const forecastCard = armedPotion != null ? POTIONS[state.potions?.[armedPotion]] : previewIndex != null ? getCard(state.hand[previewIndex]) : null;
+  const forecasts = useMemo(() => {
+    if (busy || state.phase !== 'battle') return [];
+    const definition = armedPotion != null ? POTIONS[state.potions?.[armedPotion]] : previewIndex != null ? getCard(state.hand[previewIndex]) : null;
+    if (!definition) return [];
+    const make = target => armedPotion != null ? previewPotion(state, armedPotion, target) : previewCard(state, previewIndex, target);
+    return (definition.target === 'enemy' ? state.enemies.filter(enemy => enemy.hp > 0).map(enemy => make(enemy.uid)) : [make()]).filter(result => result.valid);
+  }, [state, previewIndex, armedPotion, busy]);
+  const activeForecast = forecasts.find(result => result.targets.some(target => target.uid === forecastTarget)) || forecasts[0];
+  const targetReadings = new Map(forecasts.flatMap(result => result.targets).map(target => [target.uid, target]));
+  const turnForecast = useMemo(() => !busy && state.phase === 'battle' ? previewEndTurn(state) : null, [state, busy]);
+  const tutorialVisible = ready && !modal && battle && !busy && tutorialStep != null && (state.floor === 1 || tutorialManual);
+  function inspectStatus(id, amount) { if (!STATUS_RULES[id]) return; setStatusReturn(modal === 'card-inspect' ? 'card-inspect' : null); setStatusDetail({ id, amount }); setModal('status'); }
+  function inspectCard(instance, heroClass = legend.id) { if (busyRef.current || !getCard(instance)) return; setInspectedCard({ instance: typeof instance === 'string' ? { id: instance } : { ...instance }, heroClass }); setModal('card-inspect'); }
+  function finishTutorial() { setTutorialStep(null); setTutorialDone(true); setTutorialManual(false); try { localStorage.setItem(TUTORIAL_KEY, 'complete'); } catch {} }
+  function replayTutorial() { setTutorialStep(0); setTutorialManual(true); setModal(null); }
   function openLegends() { setLegendReturn(modal); setLegendChoice(legend.id); setSeedText(''); setDifficulty(state.difficulty || 'standard'); setModal('classes'); }
   function openSettings() { setSettingsReturn(modal); setModal('settings'); }
   function openLibrary(collection = 'all') { setLibraryReturn(modal); setLibraryClass(collection); setModal('library'); }
@@ -192,6 +229,7 @@ export default function Game() {
       if (restored) break;
     }
     if (restored) { commit(restored); setLegendChoice(restored.classId || 'hanuman'); setHasProgress(true); }
+    try { const completed = localStorage.getItem(TUTORIAL_KEY) === 'complete'; setTutorialDone(completed); if (!completed && (!restored || restored.floor === 1)) setTutorialStep(0); } catch { setTutorialStep(0); }
     setModal('menu');
     try { const savedHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); const valid = Array.isArray(savedHistory) ? savedHistory.filter(entry => entry && typeof entry.id === 'string' && CLASSES[entry.classId] && ['victory', 'defeat', 'abandoned'].includes(entry.result) && Array.isArray(entry.deck)).slice(0, 20) : []; historyRef.current = valid; setHistory(valid); } catch {}
     try {
@@ -223,7 +261,15 @@ export default function Game() {
     }
     audioManager.startAmbient?.(act.id);
   }, [act.id, ready]);
-  useEffect(() => { setCombo({ count: 0, damage: 0 }); setArmed(null); setArmedPotion(null); }, [state.currentNode]);
+  useEffect(() => { setCombo({ count: 0, damage: 0 }); setArmed(null); setArmedPotion(null); setPeekCard(null); setForecastTarget(null); }, [state.currentNode]);
+  useEffect(() => { if (ready && hasProgress && !busy && !tutorialManual && state.floor === 1 && ['reward', 'map'].includes(state.phase) && !tutorialDone) finishTutorial(); }, [state.phase, busy, ready, hasProgress]);
+  useEffect(() => {
+    if (!bossInfo || busy) return;
+    const signature = `${state.currentNode}:${bossInfo.phase}`;
+    if (seenBossPhase.current === signature) return;
+    const prior = seenBossPhase.current; seenBossPhase.current = signature;
+    if (bossInfo.phase === 2 && prior?.startsWith(`${state.currentNode}:`)) { announce(t('PHASE II · A NEW THREAT', 'ระยะที่ ๒ · ภัยครั้งใหม่'), 'battle'); audioManager.play('boss'); }
+  }, [bossInfo?.phase, state.currentNode, busy]);
 
   function notify(message) { setToast(message); clearTimeout(toastTimeout.current); toastTimeout.current = setTimeout(() => setToast(''), 2800); }
   function send(action) {
@@ -233,13 +279,13 @@ export default function Game() {
     commit(next); setArmed(null); setArmedPotion(null);
     if (action.type === 'CHOOSE_NODE' && next.phase === 'battle') { announce(next.currentNode.endsWith('-boss') ? t('A legend stands in your way', 'ตำนานขวางทางอยู่เบื้องหน้า') : t('Battle begins', 'การต่อสู้เริ่มขึ้น'), 'battle'); if (next.currentNode.endsWith('-boss')) audioManager.play('boss'); }
   }
-  function chooseCard(index) {
+  function chooseCard(index, forceSelect = false) {
     if (!battle || busyRef.current) return;
     wakeAudio(); setArmedPotion(null);
     const card = getCard(state.hand[index]);
     if (!card) return;
     if (card.cost > state.energy) { notify(t('Not enough energy. End your turn to recharge.', 'พลังงานไม่พอ จบเทิร์นเพื่อฟื้นพลังงาน')); return; }
-    if (card.target === 'enemy') { setArmed(armed === index ? null : index); audioManager.play('card'); }
+    if (card.target === 'enemy') { setArmed(forceSelect ? index : armed === index ? null : index); if (tutorialStep === 0) setTutorialStep(1); audioManager.play('card'); }
     else playTechnique(index);
   }
   function attack(enemy) {
@@ -289,6 +335,7 @@ export default function Game() {
     const action = { type: 'PLAY_CARD', index, target: targetUid };
     const next = gameReducer(before, action);
     if (next === before) return;
+    if (tutorialStep != null && tutorialStep < 2) setTutorialStep(2);
     const token = ++actionToken.current;
     busyRef.current = true; setBusy(true); setArmed(null); setActIntro(null);
     const hero = heroRef.current?.querySelector('.hero-figure');
@@ -313,7 +360,7 @@ export default function Game() {
         if (effect?.heal > 0) floatText(source, `+${effect.heal} HP`, 'heal');
         setCombo(previous => ({ count: previous.count + 1, damage: previous.damage + (effect?.amount || 0) }));
         if (!reducedMotion) { shakeStage(stageRef.current, kind === 'heavy' ? 1.1 : .45); shakeStage(worldRef.current, kind === 'heavy' ? .6 : .2); }
-      } else if (card.block) floatText(source, `+${effect?.block || card.block} ${t('BLOCK', 'เกราะ')}`, 'block');
+      } else if (card.block) floatText(source, `+${effect?.block ?? card.block} ${t('BLOCK', 'เกราะ')}`, 'block');
       else if (card.heal) floatText(source, `+${Math.max(0, next.hp - before.hp)} HP`, 'heal');
       else if (card.target === 'self') floatText(source, card.strength ? `+${card.strength} ${t('STRENGTH', 'พลัง')}` : t('EMPOWERED', 'เสริมพลัง'), 'power');
       if (card.target !== 'self' && (card.poison || card.weak || card.vulnerable)) {
@@ -341,6 +388,7 @@ export default function Game() {
   async function endTurn() {
     if (!battle || busyRef.current) return;
     const before = stateRef.current, next = gameReducer(before, { type: 'END_TURN' });
+    if (tutorialStep != null) setTutorialStep(3);
     const token = ++actionToken.current;
     busyRef.current = true; setBusy(true); setEnemyTurn(true); setArmed(null); setArmedPotion(null); setCombo({ count: 0, damage: 0 });
     wakeAudio(); audioManager.play('endTurn'); announce(t('The enemy moves', 'ศัตรูเริ่มลงมือ'), 'enemy');
@@ -394,11 +442,12 @@ export default function Game() {
       if (next.phase === 'battle') { announce(t('Your turn', 'เทิร์นของคุณ'), 'turn'); audioManager.play('draw'); }
     }
   }
-  function startLegend(classId) { if (hasProgress && (stateRef.current.stats.battlesWon > 0 || stateRef.current.stats.cardsPlayed > 0 || stateRef.current.hp < stateRef.current.maxHp) && !['victory', 'defeat'].includes(stateRef.current.phase)) recordRun(stateRef.current, 'abandoned'); const enteredSeed = seedText.trim(); const runSeed = /^\d+$/.test(enteredSeed) && Number.isSafeInteger(Number(enteredSeed)) ? Number(enteredSeed) : enteredSeed || Date.now(); actionToken.current += 1; busyRef.current = false; clearTimeout(turnTimeout.current); setBusy(false); setEnemyTurn(false); setCasting(null); setFloaters([]); setCombo({ count: 0, damage: 0 }); setHasProgress(true); commit(createRun(runSeed, classId, { difficulty, chooseBoon: true, runId: crypto.randomUUID() })); setModal(null); setArmed(null); setArmedPotion(null); setChestOpening(false); wakeAudio(); }
+  function startLegend(classId) { if (hasProgress && (stateRef.current.stats.battlesWon > 0 || stateRef.current.stats.cardsPlayed > 0 || stateRef.current.hp < stateRef.current.maxHp) && !['victory', 'defeat'].includes(stateRef.current.phase)) recordRun(stateRef.current, 'abandoned'); const enteredSeed = seedText.trim(); const runSeed = /^\d+$/.test(enteredSeed) && Number.isSafeInteger(Number(enteredSeed)) ? Number(enteredSeed) : enteredSeed || Date.now(); actionToken.current += 1; busyRef.current = false; clearTimeout(turnTimeout.current); setBusy(false); setEnemyTurn(false); setCasting(null); setFloaters([]); setCombo({ count: 0, damage: 0 }); setHasProgress(true); commit(createRun(runSeed, classId, { difficulty, chooseBoon: true, runId: crypto.randomUUID() })); setModal(null); setArmed(null); setArmedPotion(null); setChestOpening(false); setPeekCard(null); setForecastTarget(null); if (!tutorialDone) setTutorialStep(0); setTutorialManual(false); wakeAudio(); }
   function restart() { openLegends(); }
   useEffect(() => {
     function keyboard(e) {
       if (modal || busyRef.current || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if ((e.code === 'Space' || e.key === 'Enter') && document.activeElement?.tagName === 'BUTTON') return;
       if (e.key === 'Escape') { setArmed(null); setArmedPotion(null); }
       if (e.key >= '1' && e.key <= '9') chooseCard(Number(e.key) - 1);
       if ((e.code === 'Space' || e.key.toLowerCase() === 'e') && battle) { e.preventDefault(); endTurn(); }
@@ -414,8 +463,13 @@ export default function Game() {
   const pileCards = deckTab === 'draw' ? state.drawPile : deckTab === 'discard' ? state.discard : deckTab === 'exhaust' ? state.exhaust : state.deck;
   const inspectedPotion = POTIONS[state.potions?.[potionSlot]];
   const canUsePotion = Boolean(inspectedPotion && !busy && !['victory', 'defeat', 'boon'].includes(state.phase) && (battle || inspectedPotion.usableOutsideBattle) && (!inspectedPotion.heal || state.hp < state.maxHp));
+  const inspectedDefinition = inspectedCard && getCard(inspectedCard.instance);
+  const inspectedHandIndex = inspectedCard?.instance.uid ? state.hand.findIndex(card => card.uid === inspectedCard.instance.uid) : -1;
+  const inspectedForecast = modal === 'card-inspect' && inspectedHandIndex >= 0 ? previewCard(state, inspectedHandIndex, alive[0]?.uid) : null;
+  const intentEnemy = state.enemies.find(enemy => enemy.uid === inspectedEnemy);
+  const detailIntent = intentEnemy && getIntent(intentEnemy, state.statuses);
 
-  return <ActiveLegendContext.Provider value={legend.id}><main ref={shellRef} style={{ '--class-color': legend.color, '--hero-action-art': `url('${heroImage(legend.id, true)}')` }} className={`game-shell class-${legend.id} act-${act.id} ${lang === 'th' ? 'thai' : ''} ${armed != null || armedPotion != null ? 'targeting' : ''} ${state.phase === 'map' ? 'showing-route' : ''} ${busy ? 'action-in-progress' : ''} ${reducedMotion ? 'reduced-motion' : ''}`} onPointerMove={event => { if (reducedMotion || event.pointerType === 'touch') return; shellRef.current?.style.setProperty('--pan-x', `${(event.clientX / window.innerWidth - .5) * -8}px`); shellRef.current?.style.setProperty('--pan-y', `${(event.clientY / window.innerHeight - .5) * -5}px`); }}>
+  return <ActiveLegendContext.Provider value={legend.id}><CardInspectionContext.Provider value={inspectCard}><main ref={shellRef} style={{ '--class-color': legend.color, '--hero-action-art': `url('${heroImage(legend.id, true)}')` }} className={`game-shell class-${legend.id} act-${act.id} ${lang === 'th' ? 'thai' : ''} ${armed != null || armedPotion != null ? 'targeting' : ''} ${state.phase === 'map' ? 'showing-route' : ''} ${bossInfo ? 'boss-encounter' : ''} ${tutorialVisible ? 'tutorial-active' : ''} ${busy ? 'action-in-progress' : ''} ${reducedMotion ? 'reduced-motion' : ''}`} onPointerMove={event => { if (reducedMotion || event.pointerType === 'touch') return; shellRef.current?.style.setProperty('--pan-x', `${(event.clientX / window.innerWidth - .5) * -8}px`); shellRef.current?.style.setProperty('--pan-y', `${(event.clientY / window.innerHeight - .5) * -5}px`); }}>
     <div className="world-background" ref={worldRef} style={{ backgroundImage: `url('/art/pixel/${act.background}')` }} /><div className="world-vignette" /><div className="paper-texture" aria-hidden="true" />
     <CombatFX event={fxEvent} reducedMotion={reducedMotion} />
     <div className="combat-floaters" aria-hidden="true">{floaters.map(item => <span key={item.id} className={`floating-combat-text ${item.kind}`} style={{ left: item.x, top: item.y }}>{item.label}</span>)}</div>
@@ -438,16 +492,18 @@ export default function Game() {
       <div className="scene-label"><span>{['๑', '๒', '๓'][act.id - 1]}</span><div>{(lang === 'th' ? act.subtitleTh : act.subtitle).split(' · ')[0]}<small>{(lang === 'th' ? act.subtitleTh : act.subtitle).split(' · ')[1]}</small></div></div>
       <div className="hero-unit" ref={heroRef}>
         <div className="ground-aura hero-aura" /><div className={`hero-figure ${actionArtReady && casting && ['slash', 'heavy', 'wind', 'burn'].includes(casting.kind) && !reducedMotion ? 'using-technique' : ''}`} style={{ '--pose-duration': casting?.kind === 'heavy' ? '760ms' : casting?.kind === 'wind' ? '660ms' : '600ms' }}><img className="hero-art" src={heroImage(legend.id)} alt={t(legend.name, legend.nameTh)} draggable="false" /><div className="hero-action-sheet" key={casting?.id || 'idle'} aria-hidden="true" /></div>
-        <div className="unit-info"><strong>{t(legend.name, legend.nameTh)}<span>{t('LEGEND', 'ตัวละคร')}</span></strong><HealthBar hp={state.hp} maxHp={state.maxHp} block={state.block} hero /><Statuses statuses={state.statuses} /><PowerStatuses powers={state.powers} lang={lang} /></div>
+        <div className="unit-info"><strong>{t(legend.name, legend.nameTh)}<span>{t('LEGEND', 'ตัวละคร')}</span></strong><HealthBar hp={state.hp} maxHp={state.maxHp} block={state.block} hero lang={lang} onInspect={inspectStatus} /><Statuses statuses={state.statuses} lang={lang} onInspect={inspectStatus} /><PowerStatuses powers={state.powers} lang={lang} onInspect={inspectStatus} /></div>
       </div>
       {battle && <div className={`enemy-formation count-${state.enemies.length}`}>
-        {state.enemies.map(enemy => { const intent = getIntent(enemy); const IntentIcon = ICONS[intent.icon] || Swords; const dead = enemy.hp <= 0; return <button key={enemy.uid} ref={el => { if (el) enemyRefs.current.set(enemy.uid, el); else enemyRefs.current.delete(enemy.uid); }} className={`enemy-unit ${enemy.id} art-${enemy.art} ${dead ? 'defeated' : ''} ${(armed != null || armedPotion != null) && !dead && !busy ? 'available-target' : ''}`} onClick={() => attack(enemy)} disabled={dead || busy} aria-label={`${lang === 'th' ? enemy.nameTh : enemy.name}, ${enemy.hp} HP, ${lang === 'th' ? intent.labelTh : intent.label}. ${armed != null || armedPotion != null ? 'Click to target' : 'Enemy target'}`}>
-          {!dead && <div className={`intent-chip ${intent.type}`}><IntentIcon size={15} /><span>{lang === 'th' ? intent.labelTh : intent.label}</span><small>{t('INTENT', 'เจตนา')}</small></div>}
-          <div className="ground-aura enemy-aura" /><img className="enemy-art" src={`/art/pixel/${enemy.id === 'rootwarden' ? 'rootwarden' : ({ wraith: 'wraith', naga: 'naga', boss: 'boss', tidequeen: 'tidequeen' })[enemy.art] || 'yaksha'}.png`} alt="" draggable="false" /><span className="target-reticle"><i /><i /><i /><i /></span>
-          <div className="unit-info"><strong>{lang === 'th' ? enemy.nameTh : enemy.name}</strong><HealthBar hp={enemy.hp} maxHp={enemy.maxHp} block={enemy.block} /><Statuses statuses={enemy.statuses} /></div>
-        </button>; })}
+        {state.enemies.map(enemy => { const intent = getIntent(enemy, state.statuses); const IntentIcon = ICONS[intent.icon] || Swords; const intentLabel = enemy.id === 'rootbud' ? t('Powers slam', 'เสริมการฟาด') : t(intent.label, intent.labelTh); const dead = enemy.hp <= 0; const reading = targetReadings.get(enemy.uid); return <article key={enemy.uid} ref={el => { if (el) enemyRefs.current.set(enemy.uid, el); else enemyRefs.current.delete(enemy.uid); }} className={`enemy-unit ${enemy.id} art-${enemy.art} ${dead ? 'defeated' : ''} ${enemy.boss?.phase === 2 ? 'phase-two' : ''} ${(armed != null || armedPotion != null) && !dead && !busy ? 'available-target' : ''}`} onPointerEnter={() => setForecastTarget(enemy.uid)} onPointerLeave={() => setForecastTarget(null)} onFocusCapture={() => setForecastTarget(enemy.uid)}>
+          <button type="button" className="enemy-target-area" onClick={() => attack(enemy)} disabled={dead || busy} aria-label={`${lang === 'th' ? enemy.nameTh : enemy.name}, ${enemy.hp} HP, ${lang === 'th' ? intent.labelTh : intent.label}. ${armed != null || armedPotion != null ? t('Click to target', 'คลิกเลือกเป้าหมาย') : t('Enemy target', 'เป้าหมายศัตรู')}${reading ? `. ${t('Preview', 'คาดการณ์')}: ${reading.damage} HP ${t('damage', 'ความเสียหาย')}` : ''}`} />
+          {!dead && <button type="button" className={`intent-chip ${intent.type} ${intent.danger ? 'danger' : ''}`} onClick={() => { setInspectedEnemy(enemy.uid); setModal('intent'); }} aria-label={`${t('Explain intent', 'อธิบายเจตนา')}: ${t(enemy.name, enemy.nameTh)}. ${t(intent.label, intent.labelTh)}`}><IntentIcon size={15} /><span>{intentLabel}</span><small>{enemy.boss ? t(intent.name || 'INTENT', intent.nameTh || 'เจตนา') : t('INTENT', 'เจตนา')}</small></button>}
+          <div className="ground-aura enemy-aura" />{enemy.id === 'rootbud' ? <div className="enemy-art rootbud-art" role="img" aria-label={t('Living root', 'รากมีชีวิต')}><span /><i /><b /></div> : <img className="enemy-art" src={`/art/pixel/${enemy.id === 'rootwarden' ? 'rootwarden' : ({ wraith: 'wraith', naga: 'naga', boss: 'boss', tidequeen: 'tidequeen' })[enemy.art] || 'yaksha'}.png`} alt="" draggable="false" />}<span className="target-reticle"><i /><i /><i /><i /></span>
+          <div className="unit-info">{reading && !busy && !dead && <div className={`enemy-damage-preview ${reading.defeated ? 'lethal' : ''}`} aria-label={t(`Preview: ${reading.damage} HP damage, ${reading.blocked} blocked`, `คาดการณ์: ชีวิตลด ${reading.damage} เกราะรับ ${reading.blocked}`)}><Swords size={12} /><strong>−{reading.damage} HP</strong>{reading.blocked > 0 && <span><Shield size={10} />{reading.blocked}</span>}{reading.defeated && <Skull size={12} />}{reading.burn > 0 && <span><Flame size={10} />+{reading.burn}</span>}{reading.weak > 0 && <span><Wind size={10} />+{reading.weak}</span>}</div>}<strong>{lang === 'th' ? enemy.nameTh : enemy.name}</strong><HealthBar hp={enemy.hp} maxHp={enemy.maxHp} block={enemy.block} lang={lang} onInspect={inspectStatus} /><Statuses statuses={enemy.statuses} lang={lang} onInspect={inspectStatus} /></div>
+        </article>; })}
       </div>}
-      {battle && <div className="turn-banner"><span className="turn-dot" /><span>{enemyTurn ? t('ENEMY TURN', 'เทิร์นศัตรู') : t('YOUR TURN', 'เทิร์นของคุณ')}</span><i>·</i><small>{t('ROUND', 'รอบที่')} {state.turn}</small></div>}
+      {bossInfo && <BossBanner info={bossInfo} lang={lang} />}
+      {battle && <div className="turn-banner"><span className="turn-dot" /><span>{enemyTurn ? t('ENEMY TURN', 'เทิร์นศัตรู') : t('YOUR TURN', 'เทิร์นของคุณ')}</span><i>·</i><small>{t('ROUND', 'รอบที่')} {state.turn}</small>{turnForecast?.valid && !enemyTurn && <button type="button" className={`incoming-preview ${turnForecast.damage > 0 ? 'at-risk' : ''}`} onClick={() => setModal('turn-preview')} aria-label={t(`End turn preview: lose ${turnForecast.damage} HP, ${turnForecast.blocked} blocked. Explain.`, `คาดการณ์จบเทิร์น: ชีวิตลด ${turnForecast.damage} เกราะรับ ${turnForecast.blocked} ดูรายละเอียด`)}><Heart size={11} />−{turnForecast.damage}<Shield size={11} />{turnForecast.blocked}</button>}</div>}
       {battle && announcement && <div className={`combat-announcement ${announcement.kind}`} key={announcement.id} aria-hidden="true">{announcement.text}</div>}
       {battle && combo.count >= 2 && <div className="combo-indicator" key={`${state.turn}-${combo.count}`} aria-live="polite"><strong>{combo.count}<i>×</i></strong><span>{t('TECHNIQUE CHAIN', 'วิชาต่อเนื่อง')}<small>{combo.damage} {t('DAMAGE', 'ความเสียหาย')}</small></span></div>}
       {battle && <button className="battle-log-button" onClick={() => setModal('log')}><ScrollText size={14} />{t('Battle log', 'บันทึกการต่อสู้')}<ChevronRight size={13} /></button>}
@@ -465,15 +521,19 @@ export default function Game() {
       </div>}
     </section>
     {battle && <section className="hand-area" aria-label="Your hand">
-      <div className="hand-topline"><span /><p>{enemyTurn ? t('The enemy makes its move…', 'ศัตรูกำลังลงมือ…') : armed != null || armedPotion != null ? t('Choose an enemy to unleash your technique.', 'เลือกศัตรูเพื่อใช้วิชาโจมตี') : t('Your story. Your strategy.', 'ตำนานของเจ้า กลยุทธ์ของเจ้า')}</p><span /></div>
+      <div className={`hand-topline combat-readout ${activeForecast ? 'has-forecast' : ''} ${tutorialVisible && !activeForecast ? 'has-tutorial' : ''}`}><div className="hand-reading">{activeForecast ? <CombatForecast preview={activeForecast} card={forecastCard} lang={lang} onCancel={() => { setArmed(null); setArmedPotion(null); setPeekCard(null); }} /> : tutorialVisible ? <BattleTutorial step={tutorialStep} lang={lang} onNext={step => step > 3 ? finishTutorial() : setTutorialStep(step)} onDismiss={finishTutorial} /> : <p>{enemyTurn ? t('The enemy makes its move…', 'ศัตรูกำลังลงมือ…') : t('Select a card · Hold or press I to inspect', 'เลือกไพ่ · กดค้างหรือปุ่ม I เพื่อดูไพ่')}</p>}</div><button type="button" className="inspect-hand" onClick={() => inspectCard(state.hand[previewIndex ?? 0])} disabled={busy || !state.hand.length} aria-label={t('Inspect a card in your hand', 'ดูรายละเอียดไพ่ในมือ')}><BookOpen size={16} /><span>{t('Inspect', 'ดูไพ่')}</span></button></div>
       <div className="hand-layout"><button className="pile draw-pile" onClick={() => openDeck('draw')} aria-label={`Draw pile: ${state.drawPile.length} cards`}><span className="card-back"><span>✥</span></span><b>{state.drawPile.length}</b><small>{t('DRAW PILE', 'กองจั่ว')}</small></button>
-        <div className={`card-hand ${state.hand.length > 6 ? 'many-cards' : ''}`}>{state.hand.map((c, index) => <Card key={c.uid} instance={c} lang={lang} selected={armed === index} disabled={busy || getCard(c).cost > state.energy} onClick={() => chooseCard(index)} index={index} />)}{state.hand.length === 0 && <div className="empty-hand"><Wind /><p>{t('A breath between techniques.', 'พักหายใจระหว่างวิชา')}</p><small>{enemyTurn ? t('Your next hand is on its way.', 'ไพ่ชุดใหม่กำลังมา') : t('End your turn to draw a new hand.', 'จบเทิร์นเพื่อจั่วไพ่ชุดใหม่')}</small></div>}</div>
+        <div className={`card-hand ${state.hand.length > 6 ? 'many-cards' : ''}`}>{state.hand.map((c, index) => <Card key={c.uid} instance={c} lang={lang} selected={armed === index} disabled={busy || getCard(c).cost > state.energy} onClick={() => chooseCard(index)} index={index} onPeek={setPeekCard} />)}{state.hand.length === 0 && <div className="empty-hand"><Wind /><p>{t('A breath between techniques.', 'พักหายใจระหว่างวิชา')}</p><small>{enemyTurn ? t('Your next hand is on its way.', 'ไพ่ชุดใหม่กำลังมา') : t('End your turn to draw a new hand.', 'จบเทิร์นเพื่อจั่วไพ่ชุดใหม่')}</small></div>}</div>
         <button className="pile discard-pile" onClick={() => openDeck('discard')} aria-label={`Discard pile: ${state.discard.length} cards`}><span className="card-back"><Layers size={25} /></span><b>{state.discard.length}</b><small>{t('DISCARD', 'กองทิ้ง')}</small></button></div>
     </section>}
     <footer className="game-footer"><div className="energy-display"><span className="energy-orb"><Zap size={19} fill="currentColor" /></span><strong>{battle ? state.energy : '—'}<i> / {state.maxEnergy}</i></strong><div><span>{t('ENERGY', 'พลังงาน')}</span><small>{t('Refills each turn', 'ฟื้นฟูทุกเทิร์น')}</small></div></div><PotionBelt potions={state.potions} definitions={POTIONS} onSelect={inspectPotion} busy={busy} lang={lang} /><div className="footer-actions"><button className="help-button" onClick={() => setModal('help')} aria-label="How to play"><HelpCircle size={18} /></button>{battle ? <button className="end-turn gold-button" onClick={endTurn} disabled={busy}>{enemyTurn ? t('Enemy turn…', 'เทิร์นศัตรู…') : t('End turn', 'จบเทิร์น')}<ArrowRight size={17} /><kbd>E</kbd></button> : <span className="autosave"><Check size={12} />{t('Journey saved', 'บันทึกแล้ว')}</span>}</div></footer>
     {toast && <div className="toast" role="status"><Sparkles size={16} />{toast}</div>}
     <span className="sr-only" role="status" aria-live="polite">{state.log.at(-1)}</span>
 
+    {modal === 'status' && statusDetail && <Modal title={t(STATUS_RULES[statusDetail.id]?.name, STATUS_RULES[statusDetail.id]?.nameTh)} eyebrow={t('UNDERSTAND THE BATTLE', 'เข้าใจการต่อสู้')} onClose={() => setModal(statusReturn)}><StatusExplanation rule={STATUS_RULES[statusDetail.id]} amount={statusDetail.amount} lang={lang} /></Modal>}
+    {modal === 'card-inspect' && inspectedDefinition && <Modal title={t(inspectedDefinition.name, inspectedDefinition.nameTh)} eyebrow={t('TECHNIQUE DETAILS', 'รายละเอียดวิชา')} onClose={() => setModal(null)} wide><div className="card-inspection"><Card instance={inspectedCard.instance} lang={lang} heroClass={inspectedCard.heroClass} /><div className="card-inspection-rules"><span className="eyebrow">{t('EVERY WORD OF YOUR TECHNIQUE', 'ทุกถ้อยคำแห่งวิชา')}</span><p>{t(inspectedDefinition.description, inspectedDefinition.descriptionTh)}</p><div className="inspection-keywords">{Object.entries(STATUS_RULES).filter(([id]) => inspectedDefinition[id] || id === 'block' && inspectedDefinition.damagePerBlock).map(([id, rule]) => <button type="button" key={id} onClick={() => inspectStatus(id, null)}>{t(rule.name, rule.nameTh)}<HelpCircle size={12} /></button>)}</div>{inspectedForecast?.valid && <CombatForecast preview={inspectedForecast} card={inspectedDefinition} lang={lang} />}<p className="inspection-hint">{t('Hold a card, right-click, or focus it and press I to inspect. Inspection never spends Energy.', 'กดไพ่ค้าง คลิกขวา หรือโฟกัสแล้วกด I เพื่อดูไพ่ การดูไพ่ไม่ใช้พลังงาน')}</p>{inspectedHandIndex >= 0 && <button className="gold-button" disabled={busy || inspectedDefinition.cost > state.energy} onClick={() => { setModal(null); chooseCard(inspectedHandIndex, true); }}>{inspectedDefinition.target === 'enemy' ? t('Select this technique', 'เลือกวิชานี้') : t('Play this technique', 'ใช้วิชานี้')}<ArrowRight size={16} /></button>}</div></div></Modal>}
+    {modal === 'intent' && intentEnemy && detailIntent && <Modal title={t(intentEnemy.name, intentEnemy.nameTh)} eyebrow={t('READ THE ENEMY', 'อ่านเจตนาศัตรู')} onClose={() => setModal(null)}><div className="intent-explanation"><Swords size={34} /><h3>{t(detailIntent.name || detailIntent.label, detailIntent.nameTh || detailIntent.labelTh)}</h3><p>{t(detailIntent.label, detailIntent.labelTh)}</p>{detailIntent.damage > 0 && <p>{t(`${detailIntent.damage} damage per hit × ${detailIntent.hits || 1} hit${detailIntent.hits > 1 ? 's' : ''}, before your Block.`, `สร้างความเสียหายครั้งละ ${detailIntent.damage} จำนวน ${detailIntent.hits || 1} ครั้ง ก่อนหักเกราะของเจ้า`)}</p>}{detailIntent.description && <p>{t(detailIntent.description, detailIntent.descriptionTh)}</p>}{bossInfo && <div className="intent-counterplay"><strong>{t(bossInfo.label, bossInfo.labelTh)}</strong><p>{t(bossInfo.counterplay, bossInfo.counterplayTh)}</p></div>}<button className="text-button" onClick={() => setModal('turn-preview')}>{t('See the full enemy turn', 'ดูเทิร์นศัตรูทั้งหมด')}<ArrowRight size={14} /></button></div></Modal>}
+    {modal === 'turn-preview' && turnForecast?.valid && <Modal title={t('If you end your turn now…', 'ถ้าเจ้าจบเทิร์นตอนนี้…')} eyebrow={t('EXACT ENEMY TURN FORECAST', 'คาดการณ์เทิร์นศัตรูตามกติกาจริง')} onClose={() => setModal(null)}><div className="turn-forecast-total"><span><Heart size={20} />−{turnForecast.damage} HP</span><span><Shield size={20} />{turnForecast.blocked} {t('absorbed', 'รับไว้')}</span></div><p className="modal-description">{t(`You will finish the turn with ${turnForecast.hpAfter} HP. Burn resolves before enemy actions.`, `เจ้าจะเหลือชีวิต ${turnForecast.hpAfter} หน่วย ไฟเผาไหม้ทำงานก่อนศัตรูลงมือ`)}</p><div className="turn-forecast-list">{turnForecast.sequence.map((step, index) => { const enemy = state.enemies.find(candidate => candidate.uid === step.uid); return <article key={`${step.uid}-${index}`}><strong>{t(enemy?.name || 'Enemy', enemy?.nameTh || 'ศัตรู')}</strong><span>{step.type === 'burn' ? t(`Loses ${step.damage} HP to Burn`, `ชีวิตลด ${step.damage} จากเผาไหม้`) : step.damage || step.blocked ? t(`${step.damage} HP damage · ${step.blocked} Block absorbed`, `ชีวิตลด ${step.damage} · เกราะรับ ${step.blocked}`) : step.heal ? t(`Restores ${step.heal} HP`, `ฟื้นชีวิต ${step.heal}`) : step.weak || step.vulnerable ? t('Applies a debuff', 'ทำให้ติดสถานะ') : step.block ? t(`Gains ${step.block} Block`, `ได้รับเกราะ ${step.block}`) : t('Prepares its next move', 'เตรียมการกระทำถัดไป')}</span></article>; })}</div><p className="modal-description">{t('This forecast updates whenever you play a card or use a potion.', 'คาดการณ์จะเปลี่ยนเมื่อใช้ไพ่หรือยา')}</p></Modal>}
     {modal === 'menu' && <GameMenu lang={lang} state={state} hasProgress={hasProgress} history={history} onContinue={() => { setModal(null); wakeAudio(); }} onNew={openLegends} onLibrary={() => openLibrary()} onHistory={() => setModal('history')} onSettings={openSettings} />}
     {modal === 'history' && <Modal title={t('The legends you have written', 'ตำนานที่เจ้าได้จารึก')} eyebrow={t('JOURNEY HISTORY', 'ประวัติการเดินทาง')} onClose={() => setModal('menu')} wide><RunHistory lang={lang} history={history} onReplay={replayRun} renderCard={renderTechnique} /></Modal>}
     {modal === 'potion' && inspectedPotion && <Modal title={t(inspectedPotion.name, inspectedPotion.nameTh)} eyebrow={t('BOTTLED BLESSING · NO ENERGY COST', 'พรในขวด · ไม่ใช้พลังงาน')} onClose={() => setModal(null)}><div className="potion-detail" style={{ '--item-color': inspectedPotion.color }}><Sparkles size={42} /><p>{t(inspectedPotion.description, inspectedPotion.descriptionTh)}</p><small>{t('Consumed when used. You can carry three potions.', 'ใช้แล้วหมดไป พกยาได้สามขวด')}</small><div className="potion-detail-actions"><button className="gold-button" disabled={!canUsePotion} onClick={() => preparePotion(potionSlot)}>{inspectedPotion.target === 'enemy' ? t('Choose a target', 'เลือกเป้าหมาย') : t('Drink potion', 'ดื่มยา')}<ArrowRight size={16} /></button><button className="text-button" disabled={busy} onClick={() => { send({ type: 'DISCARD_POTION', slot: potionSlot }); setModal(null); }}>{t('Discard potion', 'ทิ้งยา')}</button></div>{!canUsePotion && <p className="modal-description">{inspectedPotion.heal && state.hp >= state.maxHp ? t('Your health is already full.', 'พลังชีวิตของเจ้าเต็มแล้ว') : t('Use this potion during your next battle.', 'ใช้ยานี้ระหว่างการต่อสู้ครั้งถัดไป')}</p>}</div></Modal>}
@@ -489,7 +549,7 @@ export default function Game() {
     {modal === 'help' && <Modal title={t('Write your own legend.', 'จารึกตำนานของเจ้า')} eyebrow={t('HOW TO PLAY', 'วิธีเล่น')} onClose={() => setModal(null)}><div className="help-steps"><div><Zap /><p><strong>{t('Spend your energy wisely', 'ใช้พลังงานอย่างชาญฉลาด')}</strong>{t('Start with 3 energy each turn. Defeating act bosses increases it. The number on a card is its cost.', 'เริ่มต้นด้วยพลังงาน 3 หน่วยต่อเทิร์น พิชิตบอสท้ายบทเพื่อเพิ่มพลังงาน ตัวเลขบนไพ่คือต้นทุน')}</p></div><div><Swords /><p><strong>{t('Choose a card, then a target', 'เลือกไพ่ แล้วเลือกเป้าหมาย')}</strong>{t('Cards that target an enemy ask you to choose one. Self-targeted techniques resolve immediately.', 'ไพ่ที่เลือกเป้าหมายศัตรูต้องคลิกศัตรูก่อน วิชาที่ใช้กับตนเองจะทำงานทันที')}</p></div><div><Shield /><p><strong>{t('Read the enemy’s intentions', 'อ่านเจตนาของศัตรู')}</strong>{t('The badge above an enemy shows its next action. Block absorbs damage and expires at the start of your next turn.', 'ป้ายเหนือศัตรูบอกการกระทำถัดไป เกราะดูดซับความเสียหายและหายไปเมื่อเริ่มเทิร์นถัดไป')}</p></div><div><Compass /><p><strong>{t('Build a deck. Choose a path.', 'สร้างสำรับ เลือกเส้นทาง')}</strong>{t('Follow connected trails through 30 floors. Elites and treasure grant relics; shops sell supplies and remove cards. Potions cost no Energy. Defeat act bosses for more Energy. Progress saves on this device.', 'เลือกเส้นทางที่เชื่อมต่อกันผ่าน 30 ชั้น รับเครื่องรางจากศัตรูชั้นสูงและสมบัติ ร้านค้าขายของและนำไพ่ออก ใช้ยาไม่เสียพลังงาน พิชิตบอสเพื่อเพิ่มพลังงาน บันทึกอัตโนมัติบนอุปกรณ์นี้')}</p></div></div><div className="keyboard-guide"><kbd>1–5</kbd>{t('Select card', 'เลือกไพ่')}<kbd>Enter</kbd>{t('First target', 'เป้าหมายแรก')}<kbd>E</kbd>{t('End turn', 'จบเทิร์น')}</div><button className="gold-button" onClick={() => setModal(null)}>{t('My legend begins', 'เริ่มตำนานของข้า')}<ArrowRight size={16} /></button></Modal>}
     {modal === 'log' && <Modal title={t('Echoes of the battle', 'เสียงสะท้อนแห่งการต่อสู้')} eyebrow={t('BATTLE LOG', 'บันทึกการต่อสู้')} onClose={() => setModal(null)}><div className="battle-log">{state.log.slice().reverse().map((entry, i) => <p key={i}><span>✦</span>{entry}</p>)}</div></Modal>}
     {modal === 'upgrade' && <Modal title={t('Perfect your technique', 'ฝึกวิชาให้สมบูรณ์')} eyebrow={t('SELECT A CARD TO UPGRADE', 'เลือกไพ่เพื่ออัปเกรด')} onClose={() => setModal(null)} wide><p className="modal-description">{t('Each card below shows the stronger technique you will receive.', 'ไพ่ด้านล่างแสดงวิชาที่แข็งแกร่งขึ้นหลังอัปเกรด')}</p><div className="deck-grid">{state.deck.filter(c => !c.upgraded).map(c => <Card key={c.uid} instance={{ ...c, upgraded: true }} lang={lang} compact onClick={() => { send({ type: 'CAMP_UPGRADE', cardUid: c.uid }); setModal(null); }} />)}</div></Modal>}
-    {modal === 'settings' && <Modal title={t('A journey of your own', 'การเดินทางในแบบของเจ้า')} eyebrow={t('SETTINGS', 'การตั้งค่า')} onClose={() => setModal(settingsReturn || (hasProgress ? null : 'menu'))}><div className="settings-row"><span>{t('Language', 'ภาษา')}</span><button onClick={() => setLang(lang === 'en' ? 'th' : 'en')}>{lang === 'en' ? 'English → ไทย' : 'ไทย → English'}</button></div><div className="settings-row"><span>{t('Sound effects', 'เสียงประกอบ')}</span><button onClick={() => { audioManager.unlock(); setMuted(!muted); audioManager.setMuted(!muted); }}>{muted ? t('Off', 'ปิด') : t('On', 'เปิด')}</button></div><div className="settings-row"><span>{t('Motion effects', 'เอฟเฟกต์การเคลื่อนไหว')}</span><button disabled={systemReducedMotion} onClick={() => setReducedMotion(!reducedMotion)}>{systemReducedMotion ? t('System: reduced', 'ตามระบบ: ลดการเคลื่อนไหว') : reducedMotion ? t('Reduced', 'ลดการเคลื่อนไหว') : t('Full', 'เต็มรูปแบบ')}</button></div><p className="save-note"><Check size={14} />{t('Your progress saves automatically in this browser.', 'ความคืบหน้าจะบันทึกอัตโนมัติในเบราว์เซอร์นี้')}</p><button className="text-button" onClick={() => setModal('menu')}><Compass size={15} />{t('Return to main menu', 'กลับหน้าหลัก')}</button><div className="restart-zone"><h3>{t('A fresh beginning', 'การเริ่มต้นใหม่')}</h3><p>{t('Starting a new journey replaces your current run.', 'การเริ่มเดินทางใหม่จะลบการเดินทางปัจจุบัน')}</p><button className="text-button" onClick={restart}><RotateCcw size={15} />{t('Start a new journey', 'เริ่มการเดินทางใหม่')}</button></div></Modal>}
+    {modal === 'settings' && <Modal title={t('A journey of your own', 'การเดินทางในแบบของเจ้า')} eyebrow={t('SETTINGS', 'การตั้งค่า')} onClose={() => setModal(settingsReturn || (hasProgress ? null : 'menu'))}><div className="settings-row"><span>{t('Language', 'ภาษา')}</span><button onClick={() => setLang(lang === 'en' ? 'th' : 'en')}>{lang === 'en' ? 'English → ไทย' : 'ไทย → English'}</button></div><div className="settings-row"><span>{t('Sound effects', 'เสียงประกอบ')}</span><button onClick={() => { audioManager.unlock(); setMuted(!muted); audioManager.setMuted(!muted); }}>{muted ? t('Off', 'ปิด') : t('On', 'เปิด')}</button></div><div className="settings-row"><span>{t('Motion effects', 'เอฟเฟกต์การเคลื่อนไหว')}</span><button disabled={systemReducedMotion} onClick={() => setReducedMotion(!reducedMotion)}>{systemReducedMotion ? t('System: reduced', 'ตามระบบ: ลดการเคลื่อนไหว') : reducedMotion ? t('Reduced', 'ลดการเคลื่อนไหว') : t('Full', 'เต็มรูปแบบ')}</button></div><button className="text-button" disabled={!battle} onClick={replayTutorial}><HelpCircle size={15} />{t('Replay battle tutorial', 'ทบทวนวิธีต่อสู้')}</button><p className="save-note"><Check size={14} />{t('Your progress saves automatically in this browser.', 'ความคืบหน้าจะบันทึกอัตโนมัติในเบราว์เซอร์นี้')}</p><button className="text-button" onClick={() => setModal('menu')}><Compass size={15} />{t('Return to main menu', 'กลับหน้าหลัก')}</button><div className="restart-zone"><h3>{t('A fresh beginning', 'การเริ่มต้นใหม่')}</h3><p>{t('Starting a new journey replaces your current run.', 'การเริ่มเดินทางใหม่จะลบการเดินทางปัจจุบัน')}</p><button className="text-button" onClick={restart}><RotateCcw size={15} />{t('Start a new journey', 'เริ่มการเดินทางใหม่')}</button></div></Modal>}
     {modal === 'about' && <Modal title="WANAKHADI" eyebrow="LEGENDS REAWAKENED" onClose={() => setModal(null)}><p className="about-thai">วรรณคดี · ตำนานบทใหม่</p><p className="modal-description">{t('A pixel art deck-building odyssey inspired by Thai literature. Five playable legends, 150 original techniques, thirty stages, and ancient relics. Shape a legend of your own.', 'เกมผจญภัยสร้างสำรับไพ่จากแรงบันดาลใจแห่งวรรณคดีไทย ห้าตัวละคร 150 วิชาต้นฉบับ สามสิบด่าน และเครื่องรางโบราณ จารึกตำนานในแบบของเจ้า')}</p><div className="about-divider">✦</div><p className="art-note">{t('Original AI-generated pixel art, directed toward a detailed 16-bit Thai fantasy style. Gameplay and this story are original adaptations.', 'ภาพพิกเซลสร้างด้วย AI ในแนวแฟนตาซีไทย 16 บิต ระบบการเล่นและเนื้อเรื่องเป็นการดัดแปลงขึ้นใหม่')}</p><button className="gold-button" onClick={() => setModal('help')}>{t('Discover the game', 'ทำความรู้จักเกม')}<ArrowRight size={16} /></button></Modal>}
-  </main></ActiveLegendContext.Provider>;
+  </main></CardInspectionContext.Provider></ActiveLegendContext.Provider>;
 }

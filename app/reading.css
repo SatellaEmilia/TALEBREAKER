@@ -1,0 +1,144 @@
+/* Tappable combat information and card inspection, in the existing pixel grid. */
+.enemy-target-area { position: absolute; z-index: 2; inset: 0 -3px -36px; width: calc(100% + 6px); background: transparent; border: 0; padding: 0; cursor: inherit; }
+.enemy-target-area:disabled { cursor: default; }
+.enemy-target-area:focus-visible { outline: 2px solid #ffe3a0; outline-offset: 6px; }
+.enemy-unit .enemy-art, .enemy-unit .ground-aura { pointer-events: none; }
+.enemy-unit .intent-chip { z-index: 5; cursor: help; }
+.enemy-unit .unit-info { z-index: 4; pointer-events: none; }
+.enemy-unit .unit-info button { pointer-events: auto; }
+.statuses { flex-wrap: wrap; }
+.statuses > .status-token { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 25px; min-height: 25px; padding: 3px 6px; border: 1px solid #799266; background: #193e2f; color: #ead9ad; font: 11px/1.15 var(--font-ui); box-shadow: 1px 1px 0 #031211; cursor: help; }
+.statuses > .status-token:hover { background: #335b3b; border-color: #e7c986; }
+.power-statuses > .status-token { font-size: 9px; }
+.unit-health > .block-badge { cursor: help; font-family: var(--font-ui); padding: 3px 5px; }
+.enemy-damage-preview { position: absolute; bottom: calc(100% + 5px); left: 50%; translate: -50% 0; display: flex; align-items: center; justify-content: center; gap: 5px; width: max-content; max-width: 200px; padding: 4px 7px; color: #ffe3a6; background: #173e2bf5; border: 2px solid #d4bd7d; box-shadow: 2px 2px 0 #061d16; font: 12px/1.1 var(--font-display); white-space: nowrap; }
+.enemy-damage-preview > span { display: inline-flex; align-items: center; gap: 2px; color: #bcd3b0; font-size: 10px; }
+.enemy-damage-preview > strong { color: inherit; }
+.enemy-damage-preview.lethal { color: #ffce99; border-color: #e2a36d; background: #4a3626f5; }
+.incoming-preview { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; margin: -3px -8px -3px 6px; padding: 3px 7px; border: 1px solid #78915f; color: #d0dfad; background: #244a33; font: 12px/1 var(--font-display); letter-spacing: 0; cursor: help; }
+.incoming-preview.at-risk { color: #f4c3a1; border-color: #a98963; background: #423b29; }
+.combat-readout { position: relative; max-width: 1020px; width: 100%; min-height: 52px; height: 52px; margin-bottom: 5px; gap: 10px; align-items: center; }
+.hand-reading { min-width: 0; flex: 1; }
+.hand-reading > p { text-align: center; }
+.combat-readout .combat-forecast, .combat-readout .battle-tutorial { width: 100%; }
+.inspect-hand { flex: 0 0 74px; display: flex; align-items: center; justify-content: center; gap: 6px; height: 35px; border: 2px solid #7d9260; color: #ddc993; background: #1d4431; font: 12px var(--font-display); box-shadow: 2px 2px 0 #041a14; }
+.inspect-hand:disabled { opacity: .45; }
+.hand-area { height: 312px; }
+.game-shell { min-height: max(100dvh, 890px); }
+.boss-encounter .battle-stage:not(.peaceful) { min-height: 340px; flex-basis: 340px; }
+.boss-encounter .location-title { display: none; }
+.boss-encounter .scene-label { opacity: .45; }
+.boss-encounter .boss-banner { position: absolute; z-index: 7; left: 50%; top: 4px; translate: -50% 0; width: min(500px, 60%); }
+.enemy-unit.phase-two .enemy-art { filter: drop-shadow(4px 4px 0 #071a10) drop-shadow(0 0 5px #daa86766); }
+.enemy-formation:has(.rootwarden) { gap: 12px; right: 26%; }
+.enemy-formation.count-3 .rootwarden { order: 2; width: 185px; height: 235px; --enemy-sprite-size: 215px; }
+.enemy-formation.count-3 .rootbud { width: 64px; height: 126px; --enemy-sprite-size: 90px; }
+.enemy-formation .rootbud:nth-of-type(2) { order: 1; }
+.enemy-formation .rootbud:nth-of-type(3) { order: 3; }
+.rootbud .unit-info { width: 75px; }
+.rootbud .unit-info > strong { font-size: 9px; }
+.rootbud .intent-chip { font-size: 8px; padding: 4px; }
+.rootbud .intent-chip small { display: none; }
+.rootbud .ground-aura { display: none; }
+/* The roots have their own narrow art bounds, rather than inheriting square sprite sizing. */
+.enemy-formation:has(.rootwarden) .unit-info > strong { display: flex; align-items: center; justify-content: center; height: 26px; max-width: 100%; overflow: hidden; white-space: normal; line-height: 1.1; letter-spacing: 0; }
+.enemy-formation .rootwarden .unit-info > strong { font-size: 12px; }
+.enemy-unit.rootbud { z-index: 3; }
+.game-shell .enemy-unit.rootbud .rootbud-art { width: 70px; height: 110px; bottom: 2px; overflow: visible; opacity: 1; background: none; filter: drop-shadow(-2px 0 0 #142a20) drop-shadow(2px 0 0 #142a20) drop-shadow(0 -2px 0 #142a20) drop-shadow(3px 4px 0 #071c18); }
+.game-shell .rootbud-art:before { display: block; opacity: 1; inset: 0; background: repeating-linear-gradient(90deg, #a68b51 0 5px, #d5b86b 5px 9px, #7c693e 9px 13px); clip-path: polygon(32% 100%, 32% 82%, 20% 82%, 20% 68%, 8% 68%, 8% 46%, 0 46%, 0 24%, 14% 24%, 14% 41%, 26% 41%, 26% 59%, 38% 59%, 38% 35%, 29% 35%, 29% 18%, 20% 18%, 20% 5%, 35% 5%, 35% 15%, 44% 15%, 44% 28%, 49% 28%, 49% 0, 64% 0, 64% 28%, 73% 28%, 73% 12%, 87% 12%, 87% 32%, 76% 32%, 76% 48%, 62% 48%, 62% 65%, 74% 65%, 74% 52%, 86% 52%, 86% 37%, 100% 37%, 100% 61%, 87% 61%, 87% 79%, 73% 79%, 73% 91%, 65% 91%, 65% 100%); }
+.game-shell .rootbud-art:after { left: 32%; top: 68%; width: 7%; height: 5%; background: #ffedb0; box-shadow: 17px 0 0 #ffedb0, 0 2px 0 #342c1b, 17px 2px 0 #342c1b; }
+.rootbud-art > span { position: absolute; left: 29%; bottom: 0; width: 38%; height: 39%; background: repeating-linear-gradient(90deg, #76603d 0 5px, #c4a35f 5px 10px, #9d814d 10px 15px); clip-path: polygon(16% 0, 84% 0, 84% 74%, 100% 74%, 100% 100%, 0 100%, 0 74%, 16% 74%); }
+.rootbud-art > i { position: absolute; left: 34%; top: 75%; width: 6%; height: 5%; background: #f3dc8d; box-shadow: 14px 0 0 #f3dc8d; }
+.rootbud-art > b { position: absolute; left: 38%; top: 27%; width: 11%; height: 7%; background: #b9d57a; box-shadow: -15px 18px 0 #c6dc86, 22px 15px 0 #c6dc86, 5px -19px 0 #c6dc86, -23px -4px 0 #9bb966; }
+.card-inspection { display: grid; grid-template-columns: 250px minmax(0,1fr); gap: 35px; align-items: start; margin-top: 24px; }
+.card-inspection > .game-card { width: 250px; height: auto; min-height: 370px; padding: 7px; transform: none; margin: 0; filter: none; }
+.card-inspection > .game-card .card-art { height: 160px; flex: 0 0 160px; }
+.card-inspection > .game-card .card-title { font-size: 23px; line-height: 1.15; height: auto; min-height: 40px; white-space: normal; padding: 6px; }
+.card-inspection > .game-card .card-description { color: #edf0ca; font-size: 15px; line-height: 1.5; height: auto; min-height: 85px; margin: 13px 12px; white-space: normal; }
+.card-inspection > .game-card .card-cost { width: 36px; height: 36px; font-size: 24px; }
+.card-inspection-rules > p { color: #d2dfbc; font-size: 15px; line-height: 1.8; margin: 15px 0; }
+.card-inspection-rules > .inspection-hint { font-size: 11px; color: #a9c39b; margin: 20px 0; }
+.inspection-keywords { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.inspection-keywords button { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid #839263; background: #214834; color: #dfcea1; font-size: 11px; }
+.card-inspection .combat-forecast { margin-top: 16px; }
+.intent-explanation { text-align: center; color: #c6d6b1; }
+.intent-explanation > svg { display: block; color: #e2c27e; margin: 12px auto; }
+.intent-explanation h3 { font: 29px/1.2 var(--font-display); color: #ffe0a2; margin: 18px 0; }
+.intent-explanation p { font-size: 13px; line-height: 1.75; }
+.intent-counterplay { border: 2px solid #6b885a; background: #1b422e; padding: 16px; margin: 22px 0; text-align: left; }
+.intent-counterplay strong { color: #ebd29a; }
+.turn-forecast-total { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; padding: 20px; border: 2px solid #839060; background: #234831; margin-top: 22px; }
+.turn-forecast-total > span { display: flex; align-items: center; gap: 8px; color: #f0d4a3; font: 25px var(--font-display); }
+.turn-forecast-list { margin: 20px 0; }
+.turn-forecast-list article { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 0; border-bottom: 1px solid #50774e; font-size: 12px; color: #c6d6af; }
+.turn-forecast-list strong { color: #e8d3a0; }
+.thai .card-inspection > .game-card .card-title { font-size: 18px; }
+.thai .card-inspection > .game-card .card-description { font-size: 14px; line-height: 1.65; }
+@media (min-width: 901px) and (max-height: 800px) {
+  .game-shell { height: 100dvh; min-height: 690px; }
+  .hand-area { height: 254px; }
+  .battle-stage:not(.peaceful), .boss-encounter .battle-stage:not(.peaceful) { min-height: 240px; flex-basis: 240px; flex-grow: 1; }
+  .hero-unit { height: 188px; bottom: 78px; --hero-sprite-size: 208px; }
+  .enemy-formation, .enemy-formation.count-2, .enemy-formation.count-3 { bottom: 78px; }
+  .enemy-unit { height: 150px; --enemy-sprite-size: 190px; }
+  .count-2 .enemy-unit { height: 145px; --enemy-sprite-size: 170px; }
+  .count-3 .enemy-unit { height: 130px; --enemy-sprite-size: 150px; }
+  .enemy-unit.sovereign, .enemy-unit.tidequeen { height: 155px; --enemy-sprite-size: 185px; }
+  .enemy-unit .intent-chip { top: -20px; margin-top: 0; }
+  .enemy-formation.count-3 .rootwarden { width: 170px; height: 140px; --enemy-sprite-size: 180px; }
+  .enemy-formation.count-3 .rootbud { width: 66px; height: 112px; }
+  .enemy-formation:has(.rootwarden) .unit-info > strong { height: 24px; }
+  .scene-label { display: none; }
+}
+@media (max-width: 900px) {
+  .game-shell { min-height: max(100dvh, 880px); }
+  .hand-area { height: 300px; }
+  .card-inspection { grid-template-columns: 220px minmax(0,1fr); gap: 24px; }
+  .card-inspection > .game-card { width: 220px; }
+}
+@media (max-width: 600px) {
+  .game-shell { min-height: 100dvh; }
+  .hand-area { height: 284px; }
+  .combat-readout { height: 66px; min-height: 66px; gap: 7px; margin-bottom: 3px; }
+  .hand-reading > p { font-size: 11px; line-height: 1.45; white-space: normal; }
+  .inspect-hand { flex-basis: 29px; width: 29px; height: 34px; padding: 0; }
+  .inspect-hand > span { display: none; }
+  .statuses { gap: 3px; }
+  .statuses > .status-token { min-width: 23px; min-height: 23px; padding: 2px 4px; font-size: 10px; }
+  .statuses > .status-token svg { width: 10px; height: 10px; }
+  .power-statuses > .status-token { max-width: 115px; font-size: 8px; }
+  .enemy-damage-preview { font-size: 11px; padding: 3px 4px; gap: 3px; bottom: calc(100% + 4px); }
+  .enemy-damage-preview > span { font-size: 9px; }
+  .count-3 .enemy-damage-preview { font-size: 9px; padding: 2px; gap: 2px; }
+  .count-3 .enemy-damage-preview > svg { display: none; }
+  .incoming-preview { gap: 3px; min-height: 25px; font-size: 11px; padding: 3px 5px; }
+  .turn-banner { gap: 5px; white-space: nowrap; }
+  .battle-log-button { bottom: 31px; }
+  .boss-encounter .battle-stage:not(.peaceful) { min-height: 405px; flex-basis: 405px; }
+  .boss-encounter .boss-banner { top: 6px; left: 50%; width: calc(100% - 22px); }
+  .boss-encounter .scene-label { display: none; }
+  .enemy-formation:has(.rootwarden) { gap: 5px; right: 27%; }
+  .enemy-formation.count-3 .rootwarden { width: 105px; height: 170px; --enemy-sprite-size: 157px; }
+  .enemy-formation.count-3 .rootbud { width: 44px; height: 99px; --enemy-sprite-size: 68px; }
+  .enemy-formation.count-3 .rootwarden .unit-info { width: 98px; }
+  .enemy-formation.count-3 .rootbud .unit-info { width: 49px; }
+  .enemy-formation:has(.rootwarden) .unit-info > strong { height: 24px; }
+  .enemy-formation .rootwarden .unit-info > strong { font-size: 9px; }
+  .game-shell .enemy-unit.rootbud .rootbud-art { width: 48px; height: 96px; bottom: 7px; }
+  .game-shell .rootbud-art:after { box-shadow: 12px 0 0 #ffedb0, 0 2px 0 #342c1b, 12px 2px 0 #342c1b; }
+  .rootbud-art > i { box-shadow: 10px 0 0 #f3dc8d; }
+  .rootbud-art > b { box-shadow: -11px 15px 0 #c6dc86, 15px 12px 0 #c6dc86, 4px -17px 0 #c6dc86, -15px -4px 0 #9bb966; }
+  .rootbud .unit-info > strong { font-size: 8px; }
+  .rootbud .intent-chip { font-size: 7px; padding: 3px; }
+  .count-3 .rootwarden .intent-chip { font-size: 9px; padding: 4px 5px; }
+  .count-3 .rootwarden .intent-chip svg { width: 10px; height: 10px; }
+  .card-inspection { grid-template-columns: 1fr; gap: 24px; margin-top: 15px; }
+  .card-inspection > .game-card { width: 235px; min-height: 360px; margin: 0 auto; }
+  .card-inspection > .game-card .card-title { font-size: 21px; }
+  .card-inspection > .game-card .card-description { font-size: 14px; }
+  .card-inspection-rules > p { font-size: 14px; line-height: 1.7; }
+  .card-inspection-rules > .gold-button { width: 100%; }
+  .turn-forecast-total { padding: 15px 10px; gap: 16px; }
+  .turn-forecast-total > span { font-size: 21px; }
+  .thai .intent-explanation h3 { font-size: 21px; }
+}
