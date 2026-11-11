@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./cinematic.css";
 import "./expansion.css";
@@ -8,6 +8,13 @@ import "./roguelike.css";
 import "./menu.css";
 import "./combat-guide.css";
 import "./reading.css";
+import "./mobile-layout.css";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   title: "TALEBREAKERS — Legends Reawakened",

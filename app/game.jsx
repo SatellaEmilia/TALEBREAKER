@@ -163,6 +163,7 @@ export default function Game() {
   const timers = useRef(new Set());
   const activeAct = useRef(null);
   const audioScene = useRef(null);
+  const navigationScreen = useRef(null);
   const t = (en, th) => lang === 'th' ? th : en;
   const mapNodes = getMapNodes(state);
   const currentNode = mapNodes.find(n => n.id === state.currentNode);
@@ -258,6 +259,17 @@ export default function Game() {
     return () => { actionToken.current += 1; clearTimeout(turnTimeout.current); clearTimeout(toastTimeout.current); for (const timer of timers.current) clearTimeout(timer); timers.current.clear(); audioManager.stop(); };
   }, []);
   useEffect(() => { if (ready && !busy && hasProgress) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {} } }, [state, ready, busy, hasProgress]);
+  useEffect(() => {
+    if (!ready) return;
+    const screen = `${state.phase}:${state.currentNode || ''}`;
+    const previous = navigationScreen.current;
+    navigationScreen.current = screen;
+    // Establish the restored screen first, then start each new room at its heading.
+    if (previous == null || previous === screen) return;
+    if (window.matchMedia('(max-width: 900px), (max-width: 1200px) and (max-height: 500px)').matches) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, [ready, state.phase, state.currentNode]);
   useEffect(() => { if (ready && hasProgress && !busy && ['victory', 'defeat'].includes(state.phase)) recordRun(state); }, [state.phase, busy, ready, hasProgress]);
   useEffect(() => { if (ready) { try { localStorage.setItem('wanakhadi.preferences', JSON.stringify({ lang, muted, musicVolume, sfxVolume, reducedMotion })); } catch {} } }, [lang, muted, musicVolume, sfxVolume, reducedMotion, ready]);
   useEffect(() => {
@@ -500,7 +512,7 @@ export default function Game() {
   const intentEnemy = state.enemies.find(enemy => enemy.uid === inspectedEnemy);
   const detailIntent = intentEnemy && getIntent(intentEnemy, state.statuses);
 
-  return <ActiveLegendContext.Provider value={legend.id}><CardInspectionContext.Provider value={inspectCard}><main ref={shellRef} onPointerDownCapture={wakeAudio} onKeyDownCapture={event => { if (!event.repeat) wakeAudio(); }} style={{ '--class-color': legend.color, '--hero-action-art': `url('${heroImage(legend.id, true)}')` }} className={`game-shell class-${legend.id} act-${act.id} ${lang === 'th' ? 'thai' : ''} ${armed != null || armedPotion != null ? 'targeting' : ''} ${state.phase === 'map' ? 'showing-route' : ''} ${bossInfo ? 'boss-encounter' : ''} ${tutorialVisible ? 'tutorial-active' : ''} ${busy ? 'action-in-progress' : ''} ${reducedMotion ? 'reduced-motion' : ''}`} onPointerMove={event => { if (reducedMotion || event.pointerType === 'touch') return; shellRef.current?.style.setProperty('--pan-x', `${(event.clientX / window.innerWidth - .5) * -8}px`); shellRef.current?.style.setProperty('--pan-y', `${(event.clientY / window.innerHeight - .5) * -5}px`); }}>
+  return <ActiveLegendContext.Provider value={legend.id}><CardInspectionContext.Provider value={inspectCard}><main ref={shellRef} onPointerDownCapture={wakeAudio} onKeyDownCapture={event => { if (!event.repeat) wakeAudio(); }} style={{ '--class-color': legend.color, '--hero-action-art': `url('${heroImage(legend.id, true)}')` }} className={`game-shell phase-${state.phase} ${battle ? 'is-battle' : 'is-journey'} class-${legend.id} act-${act.id} ${lang === 'th' ? 'thai' : ''} ${armed != null || armedPotion != null ? 'targeting' : ''} ${state.phase === 'map' ? 'showing-route' : ''} ${bossInfo ? 'boss-encounter' : ''} ${tutorialVisible ? 'tutorial-active' : ''} ${busy ? 'action-in-progress' : ''} ${reducedMotion ? 'reduced-motion' : ''}`} onPointerMove={event => { if (reducedMotion || event.pointerType === 'touch') return; shellRef.current?.style.setProperty('--pan-x', `${(event.clientX / window.innerWidth - .5) * -8}px`); shellRef.current?.style.setProperty('--pan-y', `${(event.clientY / window.innerHeight - .5) * -5}px`); }}>
     <div className="world-background" ref={worldRef} style={{ backgroundImage: `url('/art/pixel/${act.background}')` }} /><div className="world-vignette" /><div className="paper-texture" aria-hidden="true" />
     <CombatFX event={fxEvent} reducedMotion={reducedMotion} />
     <div className="combat-floaters" aria-hidden="true">{floaters.map(item => <span key={item.id} className={`floating-combat-text ${item.kind}`} style={{ left: item.x, top: item.y }}>{item.label}</span>)}</div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { ArrowRight, Check, Coins, Compass, Crown, FlaskConical, Flame, Footprints, Gem, Gift, Heart, LockKeyhole, ScrollText, Shield, ShoppingBag, Skull, Sparkles, Swords, Tent, Trash2, Wind, Zap } from 'lucide-react';
 
 const ROOM_ICONS = { battle: Swords, elite: Skull, camp: Tent, shop: ShoppingBag, event: ScrollText, treasure: Gem, boss: Crown };
@@ -10,10 +10,18 @@ const textFor = (value, lang, field = 'name') => value?.[lang === 'th' ? `${fiel
 const itemId = item => typeof item === 'string' ? item : item?.id || item?.relicId || item?.potionId;
 const lookup = (definitions, id) => (Array.isArray(definitions) ? definitions.find(item => item.id === id) : definitions?.[id]) || { id, name: id || '', description: '' };
 const records = value => Array.isArray(value) ? value : Object.entries(value || {}).map(([id, definition]) => ({ id, ...definition }));
+const scrollRouteToNode = (viewport, element, smooth = false) => {
+  if (!viewport || !element) return;
+  const top = Math.max(0, element.offsetTop - viewport.clientHeight * .65);
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof viewport.scrollTo === 'function') viewport.scrollTo({ top, behavior: smooth && !reduced ? 'smooth' : 'instant' });
+  else viewport.scrollTop = top;
+};
 
 export function JourneyMap({ nodes = [], act, state = {}, availableIds = [], onChoose, lang = 'en', readOnly = false }) {
   const scrollRef = useRef(null);
   const nodeRefs = useRef(new Map());
+  const guidanceId = useId();
   const t = (en, th) => lang === 'th' ? th : en;
   const availableKey = Array.from(availableIds || []).map(item => typeof item === 'string' ? item : item?.id).filter(Boolean).join('|');
   const available = useMemo(() => new Set(availableKey.split('|').filter(Boolean)), [availableKey]);
@@ -25,42 +33,60 @@ export function JourneyMap({ nodes = [], act, state = {}, availableIds = [], onC
     const region = nodes.filter(node => node.floor >= start && node.floor <= end);
     const floors = Array.from({ length: end - start + 1 }, (_, i) => start + i);
     const rows = floors.map(floor => region.filter(node => node.floor === floor));
-    const explicitLanes = region.map(node => Number(node.lane)).filter(Number.isFinite);
-    const minLane = explicitLanes.length ? Math.min(...explicitLanes) : 0;
-    const maxLane = explicitLanes.length ? Math.max(...explicitLanes) : 0;
-    const laneCount = Math.max(1, ...rows.map(row => row.length), maxLane - minLane + 1);
+    rows.forEach(row => row.sort((a, b) => (Number(a.lane) || 0) - (Number(b.lane) || 0)));
     const width = 700, height = Math.max(680, floors.length * 66 + 48);
     const yFor = floor => 55 + (end - floor) * (height - 110) / Math.max(1, end - start);
     const positioned = region.map(node => {
       const row = rows[node.floor - start];
       const index = row.findIndex(item => item.id === node.id);
-      const hasLane = node.lane !== undefined && node.lane !== null && Number.isFinite(Number(node.lane));
-      const fraction = hasLane && maxLane !== minLane ? (Number(node.lane) - minLane) / (maxLane - minLane) : (index + 1) / (row.length + 1);
-      return { ...node, x: 100 + fraction * 500, y: yFor(node.floor) };
+      // Spread the occupied lanes across each row so four 44px touch targets
+      // still fit on a 320px phone without horizontal scrolling.
+      const fraction = row.length > 1 ? index / (row.length - 1) : .5;
+      return { ...node, x: 145 + fraction * 470, y: yFor(node.floor) };
     });
     const byId = new Map(positioned.map(node => [node.id, node]));
     const edges = positioned.flatMap(node => {
       const nextIds = Array.isArray(node.next) ? node.next.map(next => typeof next === 'string' ? next : next?.id) : positioned.filter(next => next.floor === node.floor + 1).map(next => next.id);
       return nextIds.filter(id => byId.has(id)).map(id => ({ from: node, to: byId.get(id), id: `${node.id}:${id}` }));
     });
-    return { positioned, floors, edges, width, height, laneCount, yFor };
+    return { positioned, floors, edges, width, height, yFor };
   }, [nodes, start, end]);
+
+  const choices = geometry.positioned.filter(node => available.has(node.id)).sort((a, b) => a.x - b.x);
+  const choiceNumbers = new Map(choices.map((node, index) => [node.id, index + 1]));
+  const currentRoom = geometry.positioned.find(node => node.id === state.currentNode);
+  const focusRoom = (readOnly ? currentRoom : choices[0]) || currentRoom || choices[0] || geometry.positioned.find(node => node.floor === start);
+  const focusId = focusRoom?.id;
+  const centerRoute = () => scrollRouteToNode(scrollRef.current, nodeRefs.current.get(focusId), true);
 
   useEffect(() => {
     const viewport = scrollRef.current;
-    const focus = geometry.positioned.find(node => available.has(node.id)) || geometry.positioned.find(node => node.id === state.currentNode) || geometry.positioned.find(node => node.floor === start);
-    const element = focus && nodeRefs.current.get(focus.id);
-    if (!viewport || !element) return;
-    const top = Math.max(0, element.offsetTop - viewport.clientHeight * .65);
-    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (typeof viewport.scrollTo === 'function') viewport.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' });
-    else viewport.scrollTop = top;
-  }, [geometry, available, state.currentNode, start]);
+    const center = () => scrollRouteToNode(viewport, nodeRefs.current.get(focusId));
+    center();
+    if (!viewport || typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(center);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [focusId]);
 
   return <section className="route-map" aria-label={t('Journey route map', 'แผนที่เส้นทางการเดินทาง')}>
-    <div className="route-map-heading"><div><Compass size={16} /><span>{t('THE ROAD AHEAD', 'เส้นทางเบื้องหน้า')}</span></div><small>{t('Climb from the roots to the crown', 'เดินทางจากเบื้องล่างสู่ยอดบัลลังก์')}<ArrowRight size={12} /></small></div>
-    <div className="route-map-scroll" ref={scrollRef} tabIndex={0} aria-label={t('Scrollable route graph', 'เลื่อนดูแผนผังเส้นทาง')}>
-      <div className="route-board" style={{ height: geometry.height, minWidth: Math.max(300, geometry.laneCount * 58 + 50) }}>
+    {!readOnly && choices.length > 0 && <div className="route-choices" role="group" aria-label={t('Choose your next room', 'เลือกห้องถัดไป')}>
+      <div className="route-choices-heading"><strong>{t('Choose your next room', 'เลือกห้องถัดไป')}</strong><span>{t(`Floor ${choices[0].floor}`, `ชั้น ${choices[0].floor}`)}</span></div>
+      <div className="route-choice-list">{choices.map((node, index) => {
+        const Icon = ROOM_ICONS[node.type] || ScrollText;
+        const names = ROOM_NAMES[node.type] || ROOM_NAMES.event;
+        return <button type="button" className="route-choice" key={node.id} onClick={() => onChoose?.(node.id)}>
+          <span className="route-choice-icon"><Icon size={24} /><small>{index + 1}</small></span>
+          <span className="route-choice-copy"><small>{names[lang === 'th' ? 1 : 0]}</small><strong>{textFor(node, lang)}</strong><span>{textFor(node, lang, 'description')}</span><span className="route-choice-enter">{t('Enter room', 'เข้าห้องนี้')}<ArrowRight size={14} /></span></span>
+        </button>;
+      })}</div>
+    </div>}
+    {readOnly && <p className="route-readonly-note"><LockKeyhole size={15} /><span>{currentRoom && <strong>{t('You are here: ', 'เจ้าอยู่ที่นี่: ')}{textFor(currentRoom, lang)}</strong>}{t('Finish your current encounter to choose the next path.', 'ผ่านเหตุการณ์ปัจจุบันก่อนเลือกเส้นทางถัดไป')}</span></p>}
+    {!readOnly && !choices.length && <p className="route-browse-note">{available.size ? t('Your next room is in another act. Use the act tabs to find it.', 'ห้องถัดไปอยู่ในบทอื่น เลือกแท็บบทเพื่อดูเส้นทาง') : t('No rooms to choose here yet. Explore the route below.', 'ยังไม่มีห้องให้เลือกที่นี่ สำรวจเส้นทางด้านล่างได้')}</p>}
+    <div className="route-map-heading"><div><Compass size={16} /><span>{t('PLAN YOUR ROUTE', 'วางแผนเส้นทาง')}</span></div><button type="button" className="route-recenter" disabled={!focusRoom} onClick={() => centerRoute()}><Footprints size={14} />{!readOnly && choices.length ? t('Next room', 'ห้องถัดไป') : currentRoom ? t('You are here', 'เจ้าอยู่ที่นี่') : t('Act entrance', 'จุดเริ่มบท')}</button></div>
+    <p className="route-map-guidance" id={guidanceId}>{t('Rooms ahead are above. Scroll to explore the bright paths.', 'ห้องข้างหน้าอยู่ด้านบน เลื่อนเพื่อสำรวจเส้นทางสว่าง')}<ArrowRight size={12} /></p>
+    <div className="route-map-scroll" ref={scrollRef} tabIndex={0} aria-label={t('Scrollable route graph, journey moves upward', 'แผนผังเส้นทางเลื่อนได้ เดินทางจากล่างขึ้นบน')} aria-describedby={guidanceId}>
+      <div className="route-board" style={{ height: geometry.height }}>
         <svg className="route-connectors" viewBox={`0 0 ${geometry.width} ${geometry.height}`} preserveAspectRatio="none" aria-hidden="true">
           {geometry.edges.map(edge => {
             const traversed = path.some((id, index) => id === edge.from.id && path[index + 1] === edge.to.id);
@@ -77,18 +103,17 @@ export function JourneyMap({ nodes = [], act, state = {}, availableIds = [], onC
           const completed = visited.has(node.id);
           const canChoose = available.has(node.id) && !readOnly;
           const roomName = ROOM_NAMES[node.type] || ROOM_NAMES.event;
-          const stateLabel = current ? t('Current location', 'ตำแหน่งปัจจุบัน') : completed ? t('Visited', 'เดินทางแล้ว') : canChoose ? t('Available path', 'เลือกเส้นทางนี้ได้') : t('Locked path', 'ยังเลือกเส้นทางนี้ไม่ได้');
+          const stateLabel = current ? t('Current location', 'ตำแหน่งปัจจุบัน') : completed ? t('Visited', 'เดินทางแล้ว') : available.has(node.id) ? readOnly ? t('Next room, finish your encounter first', 'ห้องถัดไป ผ่านเหตุการณ์ปัจจุบันก่อน') : t('Available path', 'เลือกเส้นทางนี้ได้') : t('Locked path', 'ยังเลือกเส้นทางนี้ไม่ได้');
           return <button type="button" key={node.id} ref={element => { if (element) nodeRefs.current.set(node.id, element); else nodeRefs.current.delete(node.id); }} className={`route-node ${node.type} ${current ? 'current' : ''} ${completed ? 'visited' : ''} ${available.has(node.id) ? 'available' : 'locked'}`} style={{ left: `${node.x / geometry.width * 100}%`, top: `${node.y / geometry.height * 100}%` }} disabled={!canChoose} aria-current={current ? 'location' : undefined} aria-label={`${textFor(node, lang)}, ${roomName[lang === 'th' ? 1 : 0]}. ${stateLabel}`} title={`${textFor(node, lang)} · ${stateLabel}`} onClick={() => { if (canChoose) onChoose?.(node.id); }}>
-            <Icon size={node.type === 'boss' ? 26 : 21} />{completed && !current && <Check size={10} className="route-visited-mark" />}{current && <span className="route-current-mark" />}
-            <span className="route-node-name">{textFor(node, lang)}</span>
+            <Icon size={node.type === 'boss' ? 28 : 24} />{completed && !current && <Check size={10} className="route-visited-mark" />}{current && <span className="route-current-mark" />}
+            {choiceNumbers.has(node.id) && <span className="route-choice-number" aria-hidden="true">{choiceNumbers.get(node.id)}</span>}
           </button>;
         })}
         {!geometry.positioned.length && <p className="route-empty">{t('This chapter has yet to be written.', 'บทนี้ยังรอให้จารึก')}</p>}
         <span className="route-entry-label"><Footprints size={13} />{t('YOUR JOURNEY BEGINS', 'จุดเริ่มต้นการเดินทาง')}</span>
       </div>
     </div>
-    <div className="route-map-key">{Object.entries(ROOM_NAMES).map(([type, names]) => { const Icon = ROOM_ICONS[type]; return <span key={type}><Icon size={13} />{names[lang === 'th' ? 1 : 0]}</span>; })}<span className="route-key-available"><i />{t('Available', 'เลือกได้')}</span></div>
-    {readOnly && <p className="route-readonly-note"><LockKeyhole size={11} />{t('Finish your current encounter to choose the next path.', 'ผ่านเหตุการณ์ปัจจุบันก่อนเลือกเส้นทางถัดไป')}</p>}
+    <div className="route-map-key">{Object.entries(ROOM_NAMES).map(([type, names]) => { const Icon = ROOM_ICONS[type]; return <span key={type}><Icon size={13} />{names[lang === 'th' ? 1 : 0]}</span>; })}<span className="route-key-available"><i />{t('Next rooms', 'ห้องถัดไป')}</span><span className="route-key-current"><i />{t('You are here', 'เจ้าอยู่ที่นี่')}</span></div>
   </section>;
 }
 

@@ -1,0 +1,99 @@
+/* Journey screens scroll as one page. Only combat needs pinned turn controls. */
+@media (max-width: 900px), (max-width: 1200px) and (max-height: 500px) {
+  .game-shell {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .game-shell.is-journey {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .is-journey > .battle-stage.peaceful {
+    flex: 1 0 auto;
+    min-height: 0;
+    align-items: flex-start;
+    overflow: visible;
+  }
+
+  .is-journey .journey-panel {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .is-journey > .game-footer {
+    position: relative;
+    bottom: auto;
+    margin-top: auto;
+  }
+
+  .game-footer {
+    height: calc(78px + env(safe-area-inset-bottom, 0px));
+    min-height: calc(78px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .game-footer .potion-belt {
+    top: calc((100% - env(safe-area-inset-bottom, 0px)) / 2);
+  }
+
+  .modal-backdrop {
+    padding-top: max(14px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+  }
+
+  .modal, .modal.wide {
+    max-height: calc(100dvh - max(14px, env(safe-area-inset-top, 0px)) - max(14px, env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+@media (max-width: 600px) {
+  .is-battle > .game-footer { position: sticky; bottom: 0; }
+
+  .game-footer {
+    height: calc(76px + env(safe-area-inset-bottom, 0px));
+    min-height: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .is-journey > .game-footer {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+  }
+
+  .is-journey > .game-footer .potion-belt {
+    position: static;
+    translate: none;
+    justify-self: center;
+  }
+
+  .is-journey .reward-extras:empty { display: none; }
+  .is-journey .reward-cards, .is-journey .shop-cards { align-items: stretch; }
+  .is-journey .reward-cards .game-card, .is-journey .shop-cards .game-card {
+    height: auto;
+    min-height: 196px;
+  }
+
+  .is-journey .reward-cards .card-title, .is-journey .shop-cards .card-title {
+    height: auto;
+    min-height: 24px;
+    padding: 3px 2px;
+  }
+
+  .is-journey .reward-cards .card-description, .is-journey .shop-cards .card-description {
+    margin-bottom: 8px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1200px) and (max-height: 500px) {
+  .is-journey .journey-panel {
+    width: min(950px, calc(100% - 40px));
+    margin: 20px 0 24px;
+  }
+}
