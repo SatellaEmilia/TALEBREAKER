@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, ChevronDown, Coins, Compass, Crown, Flag, Heart, History, Layers, Play, RotateCcw, ScrollText, Settings2, Shield, Skull, Sparkles, Swords } from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronDown, Coins, Compass, Crown, Flag, Heart, History, Layers, Music2, Play, RotateCcw, ScrollText, Settings2, Shield, Skull, Sparkles, Swords } from 'lucide-react';
 import { CARDS, CLASSES, MAX_FLOORS, RELICS, getAct, getCard, getClass, getDifficulty } from '../src/game/engine';
 import { heroImage } from './legend-ui';
 
@@ -9,7 +9,7 @@ const text = (lang, en, th) => lang === 'th' ? th : en;
 const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
 const terminal = phase => phase === 'victory' || phase === 'defeat';
 
-export function GameMenu({ lang, state, hasProgress, history = [], onContinue, onNew, onLibrary, onHistory, onSettings }) {
+export function GameMenu({ lang, state, hasProgress, history = [], onContinue, onNew, onLibrary, onHistory, onSettings, onMusic }) {
   const t = (en, th) => text(lang, en, th);
   const canContinue = Boolean(hasProgress && state && !terminal(state.phase));
   const hero = getClass(state?.classId);
@@ -42,7 +42,7 @@ export function GameMenu({ lang, state, hasProgress, history = [], onContinue, o
     <div className="menu-screen-grain" aria-hidden="true" />
     <header className="menu-masthead">
       <span className="menu-edition"><BookOpen size={16} />{t('A THAI LITERARY ADVENTURE', 'การผจญภัยในโลกวรรณคดีไทย')}</span>
-      <button className="menu-settings-shortcut" onClick={onSettings} aria-label={t('Settings', 'ตั้งค่า')}><Settings2 size={19} /><span>{t('Settings', 'ตั้งค่า')}</span></button>
+      <div className="menu-quick-settings"><button className="menu-settings-shortcut" onClick={onMusic} aria-label={t('Choose music', 'เลือกเพลง')}><Music2 size={19} /><span>{t('Music', 'เพลง')}</span></button><button className="menu-settings-shortcut" onClick={onSettings} aria-label={t('Settings', 'ตั้งค่า')}><Settings2 size={19} /><span>{t('Settings', 'ตั้งค่า')}</span></button></div>
     </header>
 
     <div className="menu-content">

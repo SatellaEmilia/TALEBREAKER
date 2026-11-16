@@ -9,6 +9,7 @@ import "./menu.css";
 import "./combat-guide.css";
 import "./reading.css";
 import "./mobile-layout.css";
+import "./music-settings.css";
 
 export const viewport: Viewport = {
   width: "device-width",

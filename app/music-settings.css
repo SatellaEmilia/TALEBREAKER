@@ -1,0 +1,50 @@
+.music-settings { margin: 22px 0 0; padding: 22px 0; border-bottom: 1px solid #50724f; text-align: left; }
+.music-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; color: #e1c784; }
+.music-heading > svg { flex: 0 0 auto; margin-top: 3px; }
+.music-heading h3 { margin: 0 0 5px; color: #f1dfb1; font: 500 21px/1.25 var(--font-display); }
+.music-heading p, .music-listening-note { margin: 0; color: #afc2a8; font-size: 13px; line-height: 1.6; }
+.music-source-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.music-source-options > button { display: flex; position: relative; align-items: center; gap: 10px; min-width: 0; padding: 15px 30px 15px 12px; border: 2px solid #50765a; background: #102e26; color: #aac3ae; text-align: left; cursor: pointer; box-shadow: 2px 2px #031a14; }
+.music-source-options > button[aria-pressed="true"] { color: #f1d793; border-color: #d5b574; background: #254b36; }
+.music-source-options > button:hover { border-color: #c1c58c; }
+.music-source-options > button > svg { flex-shrink: 0; }
+.music-source-options strong { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 500; }
+.music-source-options small { display: block; margin-top: 5px; color: #abc0a4; font-size: 11px; line-height: 1.5; }
+.music-source-options .music-source-check { position: absolute; right: 10px; top: 15px; }
+.spotify-listening { display: grid; gap: 18px; margin-top: 20px; }
+.spotify-choice-form { display: grid; gap: 9px; }
+.spotify-choice-form label { color: #e8d6aa; font-size: 13px; }
+.spotify-choice-form input { display: block; width: 100%; min-width: 0; padding: 12px; border: 1px solid #688063; border-radius: 0; background: #061f1a; color: #f4e6c3; font: 14px/1.5 var(--font-ui); }
+.spotify-choice-form input::placeholder { color: #879e86; }
+.spotify-choice-form input[aria-invalid="true"] { border-color: #e2a08b; }
+.music-input-hint, .music-input-error, .music-external-note { margin: 0; font-size: 12px; line-height: 1.6; }
+.music-input-hint, .music-external-note { color: #a7bba3; }
+.music-input-error { color: #f2b29b; }
+.spotify-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; }
+.spotify-open-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 12px 16px; border: 2px solid #9ac99b; background: #235e3c; color: #edf5d6; font: 500 14px/1.3 var(--font-ui); box-shadow: 2px 2px #031a14; cursor: pointer; }
+.spotify-open-button:hover { background: #2e754b; border-color: #cae7b4; }
+.spotify-actions a, .saved-spotify-choice a { display: inline-flex; align-items: center; gap: 7px; color: #e5d49e; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.saved-spotify-choice { display: flex; align-items: flex-start; gap: 10px; padding: 13px; border: 1px solid #63805d; background: #1a3b2b; color: #c4d4a2; }
+.saved-spotify-choice > svg { flex-shrink: 0; margin-top: 3px; }
+.saved-spotify-choice > div { min-width: 0; flex: 1; }
+.saved-spotify-choice small { display: block; margin-bottom: 7px; color: #afc499; font-size: 9px; letter-spacing: 1.5px; }
+.saved-spotify-choice a { max-width: 100%; overflow-wrap: anywhere; }
+.saved-spotify-choice a > svg { flex-shrink: 0; }
+.saved-spotify-choice span { display: block; margin-top: 5px; overflow-wrap: anywhere; color: #9eb096; font-size: 10px; }
+.saved-spotify-choice > button { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; margin: -4px; border: 0; background: transparent; color: #baccac; cursor: pointer; }
+.music-settings input:focus-visible, .music-settings button:focus-visible, .music-settings a:focus-visible { outline: 2px solid #f1d793; outline-offset: 4px; }
+.header-tools .music-shortcut.is-external { color: #c6e3ae; }
+.music-done { margin-top: 22px; }
+.menu-quick-settings { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 480px) {
+  .menu-quick-settings { gap: 6px; }
+  .menu-quick-settings .menu-settings-shortcut { padding: 8px; }
+  .menu-quick-settings .menu-settings-shortcut span { display: none; }
+  .music-source-options { gap: 8px; }
+  .music-source-options > button { align-items: flex-start; padding: 12px 22px 12px 10px; gap: 7px; }
+  .music-source-options > button > svg:not(.music-source-check) { width: 15px; height: 15px; margin-top: 2px; }
+  .music-source-options strong { font-size: 13px; }
+  .music-source-options small { font-size: 10px; }
+  .music-source-options .music-source-check { right: 6px; top: 12px; width: 12px; }
+  .spotify-choice-form input { font-size: 16px; }
+}

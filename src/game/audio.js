@@ -1,4 +1,5 @@
 import { getScore, scheduleScoreStep } from './score.js';
+import { getMusicInstruments, musicNote, MUSIC_LAYER_GAIN, MUSIC_ECHO_SEND, MUSIC_ECHO_FEEDBACK } from './music-instruments.js';
 
 // Original music and sound design. No audio graph exists until a user gesture.
 let context = null;
@@ -8,9 +9,11 @@ let musicBus = null;
 let duckBus = null;
 let compressor = null;
 let noiseBuffer = null;
+let musicBuffers = null;
 let muted = false;
 let unlocked = false;
 let paused = false;
+let musicEnabled = true;
 let musicVolume = .65;
 let sfxVolume = .8;
 let effectGain = 1;
@@ -18,6 +21,9 @@ let desiredScene = { act: 1, scene: 'menu' };
 let music = null;
 let scheduler = null;
 let unlockPromise = null;
+let forestTick = 0;
+let duckUntil = 0;
+let duckLevel = 1;
 const activeSources = new Set();
 const musicLayers = new Set();
 const lastPlayed = new Map();
@@ -252,6 +258,11 @@ function stopMusic(fade = .45) {
   const previous = music;
   music = null;
   if (!previous) return;
+  if (previous.score.transport === 'forest-field') {
+    const ahead = Math.max(0, Math.ceil((previous.nextTime - previous.context.currentTime) / previous.score.stepDuration));
+    const audibleTick = (previous.tick - ahead + previous.score.loopSteps) % previous.score.loopSteps;
+    forestTick = Math.floor(audibleTick / 16) * 16;
+  }
   previous.retired = true;
   smooth(previous.bus.gain, 0, Math.max(.01, fade / 4));
   for (const source of previous.sources) {
@@ -262,94 +273,55 @@ function stopMusic(fade = .45) {
 
 function musicVoice(layer, instrument, midi, start, duration, volume, pan = 0) {
   const ctx = layer.context;
-  const frequency = 440 * 2 ** ((midi - 69) / 12);
-  const percussion = ['snare', 'shaker'].includes(instrument);
-  const source = percussion ? ctx.createBufferSource() : ctx.createOscillator();
+  const note = musicNote(instrument, midi, duration);
+  const source = ctx.createBufferSource();
   const envelope = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
   const panner = ctx.createStereoPanner();
-  const nodes = [source, envelope, filter, panner];
-  let attack = .004;
-  filter.type = 'lowpass';
-  filter.frequency.value = 3600;
-  filter.Q.value = .5;
+  const nodes = [source, envelope, panner];
+  source.buffer = musicBuffers[instrument];
+  source.loop = Boolean(note.patch.loop);
+  source.playbackRate.setValueAtTime(note.rate, start);
   panner.pan.value = pan;
-
-  if (percussion) {
-    source.buffer = noiseBuffer;
-    filter.type = instrument === 'shaker' ? 'highpass' : 'bandpass';
-    filter.frequency.value = instrument === 'shaker' ? 6500 : 1500;
-  } else {
-    source.type = instrument === 'bass' || instrument === 'pad' ? 'triangle' : 'sine';
-    source.frequency.setValueAtTime(frequency, start);
-    if (instrument === 'pad') { attack = .45; filter.frequency.value = 650; }
-    if (instrument === 'bass') { attack = .012; filter.frequency.value = 450; }
-    if (instrument === 'kick' || instrument === 'tom') {
-      source.frequency.setValueAtTime(instrument === 'kick' ? 145 : 210, start);
-      source.frequency.exponentialRampToValueAtTime(instrument === 'kick' ? 43 : 82, start + duration);
-    }
-    if (instrument === 'gong') source.frequency.exponentialRampToValueAtTime(frequency * .99, start + duration);
-    if (instrument === 'flute') {
-      attack = Math.min(.09, duration / 4);
-      const vibrato = ctx.createOscillator();
-      const depth = ctx.createGain();
-      vibrato.frequency.value = 4.8;
-      depth.gain.setValueAtTime(0, start);
-      depth.gain.linearRampToValueAtTime(7, start + Math.min(.25, duration / 2));
-      vibrato.connect(depth); depth.connect(source.detune);
-      release(vibrato, [vibrato, depth], layer);
-      vibrato.start(start); vibrato.stop(start + duration + .08);
-      filter.frequency.value = 2400;
-    }
-  }
-
   envelope.gain.setValueAtTime(.0001, start);
-  envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume), start + attack);
-  if (instrument === 'pad' || instrument === 'flute') {
-    envelope.gain.linearRampToValueAtTime(volume * .7, start + Math.max(attack, duration * .65));
-  }
-  envelope.gain.exponentialRampToValueAtTime(.0001, start + duration + .06);
-  source.connect(filter); filter.connect(envelope); envelope.connect(panner);
+  envelope.gain.linearRampToValueAtTime(volume, start + note.attack);
+  envelope.gain.linearRampToValueAtTime(volume * note.sustain, start + note.hold);
+  envelope.gain.exponentialRampToValueAtTime(.0001, start + note.end);
+  source.connect(envelope); envelope.connect(panner);
   panner.connect(layer.bus);
-  if (['mallet', 'flute', 'gong'].includes(instrument)) panner.connect(layer.send);
+  if (['mallet', 'flute', 'gong', 'pluck', 'cymbal'].includes(instrument)) panner.connect(layer.send);
   release(source, nodes, layer);
   source.start(start);
-  source.stop(start + duration + .09);
-
-  // A short, inharmonic overtone gives the mallets a wooden bell attack.
-  if (instrument === 'mallet' || instrument === 'gong') {
-    const overtone = ctx.createOscillator();
-    const gain = ctx.createGain();
-    overtone.frequency.value = frequency * (instrument === 'gong' ? 2.13 : 3.99);
-    gain.gain.setValueAtTime(volume * .23, start);
-    gain.gain.exponentialRampToValueAtTime(.0001, start + duration * .35);
-    overtone.connect(gain); gain.connect(layer.bus);
-    release(overtone, [overtone, gain], layer);
-    overtone.start(start); overtone.stop(start + duration * .35 + .02);
-  }
+  source.stop(start + note.length);
 }
 
 function startMusic() {
-  if (!unlocked || paused || muted || musicVolume === 0 || !context || context.state !== 'running') return false;
+  if (!musicEnabled || !unlocked || paused || muted || musicVolume === 0 || !context || context.state !== 'running') return false;
   const key = `${desiredScene.act}:${desiredScene.scene}`;
-  if (music?.key === key) return true;
+  if (music?.key === key) { music.pending = null; return true; }
+  if (music?.pending?.key === key) return true;
+  const score = getScore(desiredScene);
+  if (music?.score.transport && music.score.transport === score.transport) {
+    // Shared tempo and bar position: exploration, battle, elites and bosses
+    // change arrangement on the next bar without replaying the opening.
+    music.pending = { key, score };
+    return true;
+  }
   stopMusic();
   const ctx = context;
-  const score = getScore(desiredScene);
   const bus = ctx.createGain();
   const send = ctx.createGain();
   const delay = ctx.createDelay(2);
   const feedback = ctx.createGain();
   const echoFilter = ctx.createBiquadFilter();
-  const layer = { key, context: ctx, score, bus, send, nodes: [bus, send, delay, feedback, echoFilter], sources: new Set(), voices: new Map(), tick: 0, nextTime: ctx.currentTime + .04, retired: false };
+  const layer = { key, context: ctx, score, bus, send, nodes: [bus, send, delay, feedback, echoFilter], sources: new Set(), voices: new Map(), tick: score.transport ? forestTick : 0, nextTime: ctx.currentTime + .04, retired: false, pending: null };
   music = layer;
   musicLayers.add(layer);
   bus.gain.setValueAtTime(0, ctx.currentTime);
-  bus.gain.linearRampToValueAtTime(1.8, ctx.currentTime + .85);
+  bus.gain.linearRampToValueAtTime(MUSIC_LAYER_GAIN, ctx.currentTime + .85);
   bus.connect(musicBus);
-  send.gain.value = .22;
+  send.gain.value = MUSIC_ECHO_SEND;
   delay.delayTime.value = score.stepDuration * 3;
-  feedback.gain.value = .28;
+  feedback.gain.value = MUSIC_ECHO_FEEDBACK;
   echoFilter.type = 'lowpass'; echoFilter.frequency.value = 2200;
   send.connect(delay); delay.connect(echoFilter); echoFilter.connect(bus);
   echoFilter.connect(feedback); feedback.connect(delay);
@@ -357,11 +329,20 @@ function startMusic() {
   const schedule = () => {
     if (music !== layer || ctx.state !== 'running' || paused) return;
     // If the browser throttled a timer, continue now without firing missed notes.
-    if (layer.nextTime < ctx.currentTime - .1) layer.nextTime = ctx.currentTime + .025;
+    if (layer.nextTime < ctx.currentTime - .1) {
+      const skipped = Math.ceil((ctx.currentTime + .025 - layer.nextTime) / layer.score.stepDuration);
+      layer.tick = (layer.tick + skipped) % layer.score.loopSteps;
+      layer.nextTime += skipped * layer.score.stepDuration;
+    }
     while (layer.nextTime < ctx.currentTime + .3) {
-      scheduleScoreStep((...args) => musicVoice(layer, ...args), score, layer.tick, layer.nextTime);
-      layer.tick = (layer.tick + 1) % 256;
-      layer.nextTime += score.stepDuration;
+      if (layer.pending && layer.tick % 16 === 0) {
+        layer.key = layer.pending.key;
+        layer.score = layer.pending.score;
+        layer.pending = null;
+      }
+      scheduleScoreStep((...args) => musicVoice(layer, ...args), layer.score, layer.tick, layer.nextTime);
+      layer.tick = (layer.tick + 1) % layer.score.loopSteps;
+      layer.nextTime += layer.score.stepDuration;
     }
   };
   schedule();
@@ -386,6 +367,11 @@ export const audioManager = {
           const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
           if (!AudioContextClass) return false;
           context = new AudioContextClass();
+          musicBuffers = Object.fromEntries(Object.entries(getMusicInstruments()).map(([name, patch]) => {
+            const buffer = context.createBuffer(1, patch.data.length, patch.sampleRate);
+            buffer.getChannelData(0).set(patch.data);
+            return [name, buffer];
+          }));
           master = context.createGain();
           musicBus = context.createGain();
           effectsBus = context.createGain();
@@ -439,6 +425,14 @@ export const audioManager = {
     if (musicVolume === 0) stopMusic(); else startMusic();
   },
 
+  // Keep the score preference separate from volume so external listening can
+  // silence the soundtrack while preserving effects and the player's levels.
+  setMusicEnabled(value) {
+    musicEnabled = Boolean(value);
+    if (musicEnabled) startMusic(); else stopMusic();
+    return musicEnabled;
+  },
+
   setMuted(value) {
     muted = Boolean(value);
     if (master) smooth(master.gain, muted || paused ? 0 : .44, .025);
@@ -465,13 +459,21 @@ export const audioManager = {
         const step = Math.min(notes.length - 1, Math.max(0, Math.floor(options.combo) - 2));
         chime(notes[step], now + .055, .4, .035);
       }
-      // Leave room for important hits and fanfares without changing player volume.
+      // Routine card actions leave the theme present. Dramatic cues get more
+      // room, and a small hit cannot cancel a stronger cue's ongoing dip.
       if (['attack', 'enemy', 'wind', 'burn', 'block', 'heal', 'heavy', 'crit', 'boss', 'victory', 'defeat', 'act', 'start'].includes(name) && duckBus) {
+        const dramatic = ['boss', 'victory', 'defeat', 'act', 'start'].includes(name);
+        const heavy = ['heavy', 'crit'].includes(name);
+        const level = dramatic ? .45 : heavy ? .7 : ['block', 'heal'].includes(name) ? .92 : .84;
+        const hold = dramatic ? 1.1 : heavy ? .2 : .11;
+        if (now < duckUntil && level > duckLevel) return;
         const gain = duckBus.gain;
-        gain.cancelScheduledValues(now);
-        gain.setValueAtTime(gain.value, now);
-        gain.linearRampToValueAtTime(.48, now + .025);
-        gain.setTargetAtTime(1, now + (['victory', 'defeat', 'act'].includes(name) ? 1.4 : .3), .3);
+        if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+        else { gain.cancelScheduledValues(now); gain.setValueAtTime(gain.value, now); }
+        gain.linearRampToValueAtTime(level, now + .018);
+        gain.setTargetAtTime(1, now + hold, dramatic ? .24 : .12);
+        duckUntil = now + hold;
+        duckLevel = level;
       }
     } catch {
       // A suspended/closed audio device must not break a card action.
@@ -505,6 +507,9 @@ export const audioManager = {
     unlocked = false;
     paused = false;
     unlockPromise = null;
+    forestTick = 0;
+    duckUntil = 0;
+    duckLevel = 1;
     lastPlayed.clear();
     for (const layer of musicLayers) {
       for (const source of layer.sources) { try { source.stop(); } catch { /* Already ended. */ } }
@@ -523,5 +528,6 @@ export const audioManager = {
     duckBus = null;
     compressor = null;
     noiseBuffer = null;
+    musicBuffers = null;
   },
 };

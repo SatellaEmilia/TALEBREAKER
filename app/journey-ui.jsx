@@ -70,17 +70,6 @@ export function JourneyMap({ nodes = [], act, state = {}, availableIds = [], onC
   }, [focusId]);
 
   return <section className="route-map" aria-label={t('Journey route map', 'แผนที่เส้นทางการเดินทาง')}>
-    {!readOnly && choices.length > 0 && <div className="route-choices" role="group" aria-label={t('Choose your next room', 'เลือกห้องถัดไป')}>
-      <div className="route-choices-heading"><strong>{t('Choose your next room', 'เลือกห้องถัดไป')}</strong><span>{t(`Floor ${choices[0].floor}`, `ชั้น ${choices[0].floor}`)}</span></div>
-      <div className="route-choice-list">{choices.map((node, index) => {
-        const Icon = ROOM_ICONS[node.type] || ScrollText;
-        const names = ROOM_NAMES[node.type] || ROOM_NAMES.event;
-        return <button type="button" className="route-choice" key={node.id} onClick={() => onChoose?.(node.id)}>
-          <span className="route-choice-icon"><Icon size={24} /><small>{index + 1}</small></span>
-          <span className="route-choice-copy"><small>{names[lang === 'th' ? 1 : 0]}</small><strong>{textFor(node, lang)}</strong><span>{textFor(node, lang, 'description')}</span><span className="route-choice-enter">{t('Enter room', 'เข้าห้องนี้')}<ArrowRight size={14} /></span></span>
-        </button>;
-      })}</div>
-    </div>}
     {readOnly && <p className="route-readonly-note"><LockKeyhole size={15} /><span>{currentRoom && <strong>{t('You are here: ', 'เจ้าอยู่ที่นี่: ')}{textFor(currentRoom, lang)}</strong>}{t('Finish your current encounter to choose the next path.', 'ผ่านเหตุการณ์ปัจจุบันก่อนเลือกเส้นทางถัดไป')}</span></p>}
     {!readOnly && !choices.length && <p className="route-browse-note">{available.size ? t('Your next room is in another act. Use the act tabs to find it.', 'ห้องถัดไปอยู่ในบทอื่น เลือกแท็บบทเพื่อดูเส้นทาง') : t('No rooms to choose here yet. Explore the route below.', 'ยังไม่มีห้องให้เลือกที่นี่ สำรวจเส้นทางด้านล่างได้')}</p>}
     <div className="route-map-heading"><div><Compass size={16} /><span>{t('PLAN YOUR ROUTE', 'วางแผนเส้นทาง')}</span></div><button type="button" className="route-recenter" disabled={!focusRoom} onClick={() => centerRoute()}><Footprints size={14} />{!readOnly && choices.length ? t('Next room', 'ห้องถัดไป') : currentRoom ? t('You are here', 'เจ้าอยู่ที่นี่') : t('Act entrance', 'จุดเริ่มบท')}</button></div>
