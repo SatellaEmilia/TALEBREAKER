@@ -36,7 +36,21 @@
 .header-tools .music-shortcut.is-external { color: #c6e3ae; }
 .music-done { margin-top: 22px; }
 .menu-quick-settings { display: flex; align-items: center; gap: 10px; }
+.spotify-player { position: fixed; z-index: 90; right: 18px; bottom: max(86px, calc(env(safe-area-inset-bottom) + 74px)); width: 352px; max-width: calc(100vw - 28px); border: 2px solid #a3b67b; background: #102c24; color: #e7dfb5; box-shadow: 4px 4px 0 #031711; text-align: left; }
+.spotify-player-toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 38px; padding: 3px 7px 3px 12px; border-bottom: 1px solid #4f7252; }
+.spotify-player-toolbar > span { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.spotify-player-toolbar > div { display: flex; gap: 3px; }
+.spotify-player-toolbar button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: #c3d3ab; }
+.spotify-player-toolbar button:hover { color: #ffe6ad; background: #2b4c35; }
+.spotify-player iframe { display: block; width: 100%; max-height: min(352px, 55dvh); border: 0; background: #202020; }
+.spotify-player-content[hidden] { display: none; }
+.spotify-player-help { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; color: #b2c5a1; font-size: 11px; line-height: 1.5; }
+.spotify-player-help a { display: grid; place-items: center; min-height: 24px; min-width: 24px; color: #c4d5aa; }
+.spotify-player.is-collapsed { width: 220px; }
+.spotify-player.is-collapsed .spotify-player-toolbar { border-bottom: 0; }
+.spotify-player button:focus-visible, .spotify-player a:focus-visible, .spotify-player iframe:focus-visible { outline: 2px solid #ffe1a1; outline-offset: 3px; }
 @media (max-width: 480px) {
+  .spotify-player { right: 14px; bottom: max(86px, calc(env(safe-area-inset-bottom) + 74px)); }
   .menu-quick-settings { gap: 6px; }
   .menu-quick-settings .menu-settings-shortcut { padding: 8px; }
   .menu-quick-settings .menu-settings-shortcut span { display: none; }

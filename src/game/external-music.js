@@ -1,7 +1,7 @@
 export const SPOTIFY_CHOICE_MAX_LENGTH = 300
 
 const spotifyId = '[A-Za-z0-9]{22}'
-const spotifyPath = new RegExp(`^/(?:intl-[a-z]{2}/)?(track|album|playlist)/(${spotifyId})/?$`, 'i')
+const spotifyPath = new RegExp(`^/(?:intl-[a-z]{2}/|embed/)?(track|album|playlist)/(${spotifyId})/?$`, 'i')
 const spotifyUri = new RegExp(`^spotify:(track|album|playlist):(${spotifyId})$`, 'i')
 const unsafeCharacters = /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u
 
@@ -16,9 +16,9 @@ function spotifyResource(kind, id, input) {
 }
 
 /**
- * Build a link to listen in Spotify separately. This does not connect an account,
- * embed Spotify, or load audio into the game. Always reparse a saved `input`
- * with this function; saved hrefs and labels are untrusted.
+ * Canonicalize a supported Spotify resource or build a Spotify search link.
+ * Always reparse a saved `input` with this function; saved hrefs and labels
+ * are untrusted. This does not connect a Spotify account or fetch audio.
  */
 export function parseSpotifyChoice(value) {
   if (typeof value !== 'string' || value.length > SPOTIFY_CHOICE_MAX_LENGTH || unsafeCharacters.test(value)) return null
@@ -50,4 +50,20 @@ export function parseSpotifyChoice(value) {
     label: input,
     input,
   }
+}
+
+/**
+ * Derive an official player URL from the original input, including when given
+ * a saved choice. Search text has no embeddable resource until a link is chosen.
+ * Never use saved hrefs, resource kinds, or arbitrary iframe URLs directly.
+ */
+export function getSpotifyEmbedUrl(choiceOrInput) {
+  const input = typeof choiceOrInput === 'string'
+    ? choiceOrInput
+    : choiceOrInput && typeof choiceOrInput === 'object' ? choiceOrInput.input : null
+  const choice = parseSpotifyChoice(input)
+  if (!choice || choice.kind === 'search') return null
+
+  const resourcePath = new URL(choice.href).pathname
+  return `https://open.spotify.com/embed${resourcePath}?theme=0`
 }

@@ -9,7 +9,7 @@ const text = (lang, en, th) => lang === 'th' ? th : en;
 const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
 const terminal = phase => phase === 'victory' || phase === 'defeat';
 
-export function GameMenu({ lang, state, hasProgress, history = [], onContinue, onNew, onLibrary, onHistory, onSettings, onMusic }) {
+export function GameMenu({ lang, state, hasProgress, history = [], onContinue, onNew, onLibrary, onHistory, onSettings, onMusic, hasSpotifyPlayer = false }) {
   const t = (en, th) => text(lang, en, th);
   const canContinue = Boolean(hasProgress && state && !terminal(state.phase));
   const hero = getClass(state?.classId);
@@ -21,23 +21,51 @@ export function GameMenu({ lang, state, hasProgress, history = [], onContinue, o
   useEffect(() => {
     const previous = document.activeElement;
     const panel = menu.current;
+    const getPlayer = () => hasSpotifyPlayer ? document.getElementById('spotify-player-region') : null;
+    const inScope = element => panel?.contains(element) || getPlayer()?.contains(element);
+    const focusable = 'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),iframe,[tabindex="0"]';
+    function getControls() {
+      const controls = [...(panel?.querySelectorAll(focusable) || []), ...(getPlayer()?.querySelectorAll(focusable) || [])]
+        .filter(element => element.getClientRects().length > 0);
+      // The persistent player precedes the menu in the document. Respect that
+      // order while skipping the game controls between the two owned regions.
+      return controls.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1);
+    }
     panel?.querySelector('.menu-primary')?.focus({ preventScroll: true });
     function focusKey(event) {
       if (event.key !== 'Tab') return;
-      const buttons = [...(panel?.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]') || [])].filter(element => element.getClientRects().length > 0);
+      const buttons = getControls();
       if (!buttons.length) return;
+      if (hasSpotifyPlayer) {
+        // Events within the cross-origin iframe stay in its own document. On
+        // this page, explicitly advance between the menu and player controls.
+        const index = buttons.indexOf(document.activeElement);
+        const next = index < 0 ? (event.shiftKey ? buttons.length - 1 : 0)
+          : (index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+        event.preventDefault();
+        buttons[next].focus({ preventScroll: true });
+        return;
+      }
       const first = buttons[0]; const last = buttons[buttons.length - 1];
       if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
     }
+    function keepFocus(event) {
+      if (!hasSpotifyPlayer || inScope(event.target)) return;
+      // Native focus can leave an iframe without a key event in this document.
+      // Keep that transition from reaching the game behind the menu.
+      (panel?.querySelector('.menu-primary') || getControls()[0])?.focus({ preventScroll: true });
+    }
     document.addEventListener('keydown', focusKey);
+    document.addEventListener('focusin', keepFocus);
     return () => {
       document.removeEventListener('keydown', focusKey);
+      document.removeEventListener('focusin', keepFocus);
       if (panel?.contains(document.activeElement) && previous?.isConnected) previous.focus({ preventScroll: true });
     };
-  }, []);
+  }, [hasSpotifyPlayer]);
 
-  return <section ref={menu} role="dialog" aria-modal="true" aria-labelledby="wanakhadi-menu-title" className={`game-menu ${lang === 'th' ? 'menu-thai' : ''}`}>
+  return <section ref={menu} role="dialog" aria-modal="true" aria-owns={hasSpotifyPlayer ? 'spotify-player-region' : undefined} aria-labelledby="wanakhadi-menu-title" className={`game-menu ${lang === 'th' ? 'menu-thai' : ''}`}>
     <div className="menu-world" aria-hidden="true" />
     <div className="menu-screen-grain" aria-hidden="true" />
     <header className="menu-masthead">
