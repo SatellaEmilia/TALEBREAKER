@@ -1,0 +1,64 @@
+.solo-practice-picker {
+  display: grid;
+  justify-items: center;
+  gap: 19px;
+  margin-top: 15px;
+}
+
+.solo-practice-picker form,
+.solo-practice-gate {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.solo-practice-picker p {
+  color: #d0d4b8;
+  font: 14px/1.55 var(--font-ui);
+}
+
+.solo-practice-options {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 1fr) minmax(0, 1.85fr) minmax(0, 1.05fr);
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+
+.solo-practice-field {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  gap: 6px;
+}
+
+.solo-practice-field label {
+  color: #e1d0a1;
+  font: 600 13px/1.35 var(--font-ui);
+}
+
+.solo-practice-field .game-select-trigger {
+  width: 100%;
+  gap: 6px;
+  padding-inline-start: 8px;
+}
+
+.solo-practice-picker :is(a, button):focus-visible {
+  outline: 2px solid #ffe1a4;
+  outline-offset: 3px;
+}
+
+.solo-practice-picker .solo-practice-error {
+  color: #ffb6a5;
+}
+
+.solo-practice-picker .solo-practice-back {
+  min-height: 36px;
+}
+
+@media (max-width: 560px) {
+  .solo-practice-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

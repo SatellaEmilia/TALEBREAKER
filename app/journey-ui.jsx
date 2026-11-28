@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { ArrowRight, Check, Coins, Compass, Crown, FlaskConical, Flame, Footprints, Gem, Gift, Heart, LockKeyhole, ScrollText, Shield, ShoppingBag, Skull, Sparkles, Swords, Tent, Trash2, Wind, Zap } from 'lucide-react';
+import { ItemArt } from './item-art';
 
 const ROOM_ICONS = { battle: Swords, elite: Skull, camp: Tent, shop: ShoppingBag, event: ScrollText, treasure: Gem, boss: Crown };
 const ROOM_NAMES = { battle: ['Battle', 'ต่อสู้'], elite: ['Elite', 'ศัตรูชั้นสูง'], camp: ['Rest', 'ที่พัก'], shop: ['Merchant', 'ร้านค้า'], event: ['Mystery', 'เหตุการณ์'], treasure: ['Treasure', 'สมบัติ'], boss: ['Act boss', 'บอสท้ายบท'] };
@@ -111,9 +112,8 @@ export function PotionBelt({ potions = [], definitions = {}, onSelect, busy = fa
   return <div className="potion-belt" role="group" aria-label={t('Potion belt, three slots', 'เข็มขัดยา สามช่อง')}><span className="potion-belt-label">{t('ELIXIRS', 'น้ำทิพย์')}</span><div className="potion-slots">{Array.from({ length: 3 }, (_, index) => {
     const id = itemId(potions[index]);
     const potion = id ? lookup(definitions, id) : null;
-    const Icon = potion ? ITEM_ICONS[potion.icon] || FlaskConical : FlaskConical;
     const name = potion ? textFor(potion, lang) : t('Empty slot', 'ช่องว่าง');
-    return <button type="button" key={index} className={`potion-slot ${potion ? 'filled' : 'empty'}`} style={{ '--item-color': potion?.color || '#b9cf9c' }} disabled={busy || !potion} onClick={() => onSelect?.(index)} aria-label={`${index + 1}. ${name}${potion ? `. ${textFor(potion, lang, 'description')}` : ''}`} title={potion ? `${name} · ${textFor(potion, lang, 'description')}` : name}><Icon size={18} /><small>{index + 1}</small></button>;
+    return <button type="button" key={index} className={`potion-slot ${potion ? 'filled' : 'empty'}`} style={{ '--item-color': potion?.color || '#b9cf9c' }} disabled={busy || !potion} onClick={() => onSelect?.(index)} aria-label={`${index + 1}. ${name}${potion ? `. ${textFor(potion, lang, 'description')}` : ''}`} title={potion ? `${name} · ${textFor(potion, lang, 'description')}` : name}>{potion ? <ItemArt kind="potion" id={id} /> : <FlaskConical size={18} />}<small>{index + 1}</small></button>;
   })}</div></div>;
 }
 
@@ -121,8 +121,7 @@ export function RelicShelf({ relics = [], definitions = {}, onInspect, lang = 'e
   const t = (en, th) => lang === 'th' ? th : en;
   return <div className="relic-shelf" role="group" aria-label={t('Owned relics', 'เครื่องรางที่ครอบครอง')}><span className="relic-shelf-label">{t('RELICS', 'เครื่องราง')}</span><div className="relic-shelf-items">{relics.map((item, index) => {
     const id = itemId(item), relic = lookup(definitions, id);
-    const Icon = ITEM_ICONS[relic.icon] || Sparkles;
-    return <button type="button" key={`${id}-${index}`} className="relic-token" onClick={() => onInspect?.(id)} title={`${textFor(relic, lang)} · ${textFor(relic, lang, 'description')}`} aria-label={`${textFor(relic, lang)}. ${textFor(relic, lang, 'description')}`}><Icon size={18} /></button>;
+    return <button type="button" key={`${id}-${index}`} className="relic-token" onClick={() => onInspect?.(id)} title={`${textFor(relic, lang)} · ${textFor(relic, lang, 'description')}`} aria-label={`${textFor(relic, lang)}. ${textFor(relic, lang, 'description')}`}><ItemArt kind="relic" id={id} /></button>;
   })}{!relics.length && <span className="relic-shelf-empty">{t('None yet', 'ยังไม่มี')}</span>}</div></div>;
 }
 
@@ -141,12 +140,11 @@ export function MerchantExtras({ state = {}, relics = {}, potions = {}, onAction
   return <div className="merchant-extras">{sections.filter(section => section.items.length).map(section => <section className="merchant-section" key={section.type}><h3>{section.title}</h3><div className="merchant-item-grid">{section.items.map((offer, index) => {
     const id = typeof offer === 'string' ? offer : offer[`${section.type}Id`] || offer.id;
     const definition = lookup(section.definitions, id);
-    const Icon = ITEM_ICONS[definition.icon] || (section.type === 'relic' ? Sparkles : FlaskConical);
     const price = Number(offer.price ?? definition.price ?? 0);
     const acquired = Boolean(offer.sold) || section.type === 'relic' && owned.has(id);
     const capacityBlocked = section.type === 'potion' && full;
     const unavailable = acquired || gold < price || capacityBlocked;
-    return <button type="button" key={`${id}-${index}`} className={`merchant-item ${section.type} ${acquired ? 'acquired' : ''}`} disabled={unavailable} onClick={() => onAction?.(section.type === 'relic' ? { type: 'BUY_RELIC', relicId: id } : { type: 'BUY_POTION', potionId: id })}><span className="merchant-item-icon"><Icon size={25} /></span><strong>{textFor(definition, lang)}</strong><p>{textFor(definition, lang, 'description')}</p><span className="merchant-item-price">{acquired ? <><Check size={13} />{t('Acquired', 'รับแล้ว')}</> : capacityBlocked ? <>{t('Potion belt full', 'ช่องยาเต็มแล้ว')}</> : <><Coins size={13} />{price}<small>{t('GOLD', 'ทอง')}</small></>}</span></button>;
+    return <button type="button" key={`${id}-${index}`} className={`merchant-item ${section.type} ${acquired ? 'acquired' : ''}`} disabled={unavailable} onClick={() => onAction?.(section.type === 'relic' ? { type: 'BUY_RELIC', relicId: id } : { type: 'BUY_POTION', potionId: id })}><span className="merchant-item-icon"><ItemArt kind={section.type} id={id} size={42} /></span><strong>{textFor(definition, lang)}</strong><p>{textFor(definition, lang, 'description')}</p><span className="merchant-item-price">{acquired ? <><Check size={13} />{t('Acquired', 'รับแล้ว')}</> : capacityBlocked ? <>{t('Potion belt full', 'ช่องยาเต็มแล้ว')}</> : <><Coins size={13} />{price}<small>{t('GOLD', 'ทอง')}</small></>}</span></button>;
   })}</div></section>)}<div className="merchant-removal"><span className="merchant-removal-icon"><Trash2 size={23} /></span><div><h3>{t('Travel a little lighter', 'เดินทางให้เบากว่าเดิม')}</h3><p>{t('Remove one card from your deck. Once per merchant.', 'นำไพ่หนึ่งใบออกจากสำรับ ใช้ได้หนึ่งครั้งต่อร้านค้า')}</p></div><button type="button" className="text-button" disabled={removalUnavailable} onClick={() => onRemove?.()}>{state.shopRemovalUsed ? <><Check size={14} />{t('Already refined', 'ปรับสำรับแล้ว')}</> : <><Coins size={13} />{removalPrice}<span>{t('Remove a card', 'นำไพ่ออก')}</span><ArrowRight size={13} /></>}</button></div></div>;
 }
 

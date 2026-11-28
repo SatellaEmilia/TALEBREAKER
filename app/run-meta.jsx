@@ -1,22 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, ChevronDown, Coins, Compass, Crown, Flag, Heart, History, Layers, Music2, Play, RotateCcw, ScrollText, Settings2, Shield, Skull, Sparkles, Swords } from 'lucide-react';
-import { CARDS, CLASSES, MAX_FLOORS, RELICS, getAct, getCard, getClass, getDifficulty } from '../src/game/engine';
-import { heroImage } from './legend-ui';
+import { ArrowRight, BookOpen, ChevronDown, Clock3, Coins, Compass, Crown, Flag, FlaskConical, Heart, Layers, Music2, Play, RotateCcw, ScrollText, Settings2, Shield, Shirt, Skull, Sparkles, Swords, UserRound, UsersRound } from 'lucide-react';
+import { ACTS, CARDS, CLASSES, MAX_FLOORS, POTIONS, RELICS, getAct, getCard, getClass, getDifficulty } from '../src/game/engine';
+import { formatPlaytime } from '../src/game/archive';
+import GameSelect from './game-select';
+import HeroPortrait, { heroImage } from './hero-portrait';
+import { ItemArt } from './item-art';
 
 const text = (lang, en, th) => lang === 'th' ? th : en;
 const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
 const terminal = phase => phase === 'victory' || phase === 'defeat';
 
-export function GameMenu({ lang, state, hasProgress, history = [], onContinue, onNew, onLibrary, onHistory, onSettings, onMusic, hasSpotifyPlayer = false }) {
+export function GameMenu({ lang, state, hasProgress, outfits = {}, onContinue, onNew, onCoop, onWardrobe, wardrobeButtonRef, onPractice, onCompendium, onTimeline, onAccount, onSettings, onMusic, hasSpotifyPlayer = false }) {
   const t = (en, th) => text(lang, en, th);
   const canContinue = Boolean(hasProgress && state && !terminal(state.phase));
   const hero = getClass(state?.classId);
   const act = getAct(state || 1);
   const difficulty = getDifficulty(state?.difficulty);
   const heroes = ['rama', 'phaen', 'hanuman', 'aphai', 'phisuea'].map(id => CLASSES[id]);
-  const historyCount = Array.isArray(history) ? Math.min(20, history.length) : 0;
   const menu = useRef(null);
   useEffect(() => {
     const previous = document.activeElement;
@@ -70,7 +72,11 @@ export function GameMenu({ lang, state, hasProgress, history = [], onContinue, o
     <div className="menu-screen-grain" aria-hidden="true" />
     <header className="menu-masthead">
       <span className="menu-edition"><BookOpen size={16} />{t('A THAI LITERARY ADVENTURE', 'การผจญภัยในโลกวรรณคดีไทย')}</span>
-      <div className="menu-quick-settings"><button className="menu-settings-shortcut" onClick={onMusic} aria-label={t('Choose music', 'เลือกเพลง')}><Music2 size={19} /><span>{t('Music', 'เพลง')}</span></button><button className="menu-settings-shortcut" onClick={onSettings} aria-label={t('Settings', 'ตั้งค่า')}><Settings2 size={19} /><span>{t('Settings', 'ตั้งค่า')}</span></button></div>
+      <div className="menu-quick-settings">
+        <button className="menu-settings-shortcut" onClick={onAccount} aria-label={t('Player account', 'บัญชีผู้เล่น')}><UserRound size={19} /><span>{t('Account', 'บัญชี')}</span></button>
+        <button className="menu-settings-shortcut" onClick={onMusic} aria-label={t('Choose music', 'เลือกเพลง')}><Music2 size={19} /><span>{t('Music', 'เพลง')}</span></button>
+        <button className="menu-settings-shortcut" onClick={onSettings} aria-label={t('Settings', 'ตั้งค่า')}><Settings2 size={19} /><span>{t('Settings', 'ตั้งค่า')}</span></button>
+      </div>
     </header>
 
     <div className="menu-content">
@@ -83,7 +89,7 @@ export function GameMenu({ lang, state, hasProgress, history = [], onContinue, o
         </div>
 
         {canContinue && <section className="menu-save" aria-label={t('Saved journey', 'การเดินทางที่บันทึกไว้')} style={{ '--menu-hero-color': hero.color }}>
-          <div className="menu-save-portrait"><img src={heroImage(hero.id)} alt="" /></div>
+          <div className="menu-save-portrait"><HeroPortrait classId={hero.id} outfit={outfits[hero.id]} /></div>
           <div className="menu-save-info">
             <span className="menu-small-label">{t('YOUR JOURNEY AWAITS', 'การเดินทางยังรอเจ้า')}</span>
             <h2>{lang === 'th' ? hero.nameTh : hero.name}</h2>
@@ -96,19 +102,22 @@ export function GameMenu({ lang, state, hasProgress, history = [], onContinue, o
         <nav className="menu-buttons" aria-label={t('Game options', 'ตัวเลือกเกม')}>
           {canContinue && <button className="menu-primary" onClick={onContinue}><Play size={19} fill="currentColor" /><span>{t('Continue journey', 'เดินทางต่อ')}</span><ArrowRight size={20} /></button>}
           <button className={canContinue ? 'menu-new-secondary' : 'menu-primary'} onClick={onNew}><Compass size={20} /><span>{t('New journey', 'เริ่มการเดินทางใหม่')}</span><ArrowRight size={20} /></button>
+          {onWardrobe && <button type="button" className="menu-wardrobe" ref={wardrobeButtonRef} aria-haspopup="dialog" onClick={onWardrobe}><Shirt size={20} aria-hidden="true" /><span>{t('Wardrobe', 'ตู้เสื้อผ้า')}</span><ArrowRight size={20} aria-hidden="true" /></button>}
+          <button onClick={onCoop}><UsersRound size={20} /><span>{t('Play with a friend', 'เล่นกับเพื่อน')}</span></button>
+          {onPractice && <button onClick={onPractice}><Swords size={20} /><span>{t('Solo stage testing', 'ทดสอบด่านผู้เล่นคนเดียว')}</span></button>}
           <div className="menu-secondary-grid">
-            <button onClick={onLibrary}><Layers size={19} /><span>{t('Card collection', 'คลังไพ่วิชา')}</span><small>{Object.keys(CARDS).length}</small></button>
-            <button onClick={onHistory}><History size={19} /><span>{t('Run history', 'บันทึกการเดินทาง')}</span>{historyCount > 0 && <small>{historyCount}</small>}</button>
+            <button onClick={onCompendium}><BookOpen size={19} /><span>{t('Compendium', 'สารานุกรม')}</span></button>
+            <button onClick={onTimeline}><ScrollText size={19} /><span>{t('Timelines', 'ลำดับเหตุการณ์')}</span></button>
           </div>
         </nav>
-        <p className="menu-save-note"><Shield size={13} />{t('Play instantly. Progress saves on this device.', 'เข้าเล่นได้ทันที บันทึกความคืบหน้าบนอุปกรณ์นี้')}</p>
+        <p className="menu-save-note"><Shield size={13} />{t('Solo progress saves on this device.', 'บันทึกความคืบหน้าโหมดเล่นคนเดียวบนอุปกรณ์นี้')}</p>
       </div>
 
       <aside className="menu-illustration" aria-label={t('Five Thai literary legends', 'ห้าตัวละครจากวรรณคดีไทย')}>
         <div className="menu-illustration-frame" aria-hidden="true"><i /><i /><i /><i /></div>
         <div className="menu-scene-top"><span>{t('THE BOOK OF LEGENDS', 'คัมภีร์แห่งตำนาน')}</span><BookOpen size={24} /></div>
         <div className="menu-moon-mark" aria-hidden="true"><span>◆</span></div>
-        <div className="menu-party">{heroes.map((entry, index) => <div key={entry.id} className={`menu-party-hero hero-${index}`} style={{ '--menu-hero-color': entry.color }}><img src={heroImage(entry.id)} alt={lang === 'th' ? entry.nameTh : entry.name} /><span aria-hidden="true" /></div>)}</div>
+        <div className="menu-party">{heroes.map((entry, index) => <div key={entry.id} className={`menu-party-hero hero-${index}`} style={{ '--menu-hero-color': entry.color }}><HeroPortrait classId={entry.id} outfit={outfits[entry.id]} alt={lang === 'th' ? entry.nameTh : entry.name} /><span aria-hidden="true" /></div>)}</div>
         <div className="menu-scene-caption"><span className="menu-small-label">{t('A NEW PATH. AN UNWRITTEN LEGEND.', 'เส้นทางใหม่ ตำนานที่รอเจ้าเขียน')}</span><p>{t('The next chapter is yours.', 'บทต่อไปเป็นของเจ้า')}</p></div>
       </aside>
     </div>
@@ -134,6 +143,24 @@ function groupedDeck(deck) {
   return [...grouped.values()];
 }
 
+const roomLabels = {
+  battle: ['Battle', 'ต่อสู้'], elite: ['Elite', 'ศัตรูชั้นสูง'], boss: ['Boss', 'บอส'], camp: ['Camp', 'ที่พัก'],
+  shop: ['Merchant', 'ร้านค้า'], event: ['Event', 'เหตุการณ์'], treasure: ['Treasure', 'สมบัติ'],
+  cleared: ['Cleared', 'ผ่านแล้ว'], defeated: ['Defeated', 'พ่ายแพ้'], visited: ['Visited', 'แวะแล้ว'],
+};
+
+function RecordedRoute({ rooms, lang }) {
+  const t = (en, th) => text(lang, en, th);
+  const roomLabel = id => roomLabels[id] ? t(...roomLabels[id]) : '';
+  return <section className="history-relic-section"><h3><Compass size={16} />{t('Route taken', 'เส้นทางที่เดิน')}<span>{rooms.length}</span></h3>
+    {rooms.length ? <div className="history-room-groups">{ACTS.map(act => {
+      const visited = rooms.filter(room => room.act === act.id);
+      if (!visited.length) return null;
+      return <details key={act.id} open={act.id === rooms.at(-1)?.act}><summary>{lang === 'th' ? act.nameTh : act.name} · {visited.length}</summary><ol>{visited.map(room => <li key={room.id}><span>{room.floor}</span><span>{(lang === 'th' ? room.nameTh : room.name) || roomLabel(room.type)}</span><span>{roomLabel(room.type)} · {roomLabel(room.outcome)}</span></li>)}</ol></details>;
+    })}</div> : <p className="history-empty-detail">{t('No route recorded.', 'ไม่มีเส้นทางที่บันทึกไว้')}</p>}
+  </section>;
+}
+
 function HistoryEntry({ record, lang, onReplay, renderCard }) {
   const [expanded, setExpanded] = useState(false);
   const t = (en, th) => text(lang, en, th);
@@ -146,6 +173,7 @@ function HistoryEntry({ record, lang, onReplay, renderCard }) {
   const stats = record.stats || {};
   const deck = groupedDeck(record.deck);
   const relics = [...new Set((Array.isArray(record.relics) ? record.relics : []).filter(id => typeof id === 'string' && Object.hasOwn(RELICS, id)))].map(id => RELICS[id]);
+  const potions = record.potions || [];
 
   return <details className={`history-entry ${result}`} onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>
@@ -162,15 +190,20 @@ function HistoryEntry({ record, lang, onReplay, renderCard }) {
           [Swords, count(stats.battlesWon), t('Battles won', 'การต่อสู้ที่ชนะ')],
           [Layers, count(stats.cardsPlayed), t('Cards played', 'ไพ่ที่ใช้')],
           [Sparkles, count(stats.damageDealt), t('Damage dealt', 'ความเสียหาย')],
-          [Coins, count(stats.goldEarned), t('Gold earned', 'ทองที่ได้รับ')],
+          [Coins, record.gold ?? '—', t('Final gold', 'ทองเมื่อจบ')],
           [Compass, count(stats.actsCleared), t('Acts cleared', 'บทที่ผ่าน')],
           [Heart, `${count(record.hp)} / ${count(record.maxHp)}`, t('Final health', 'ชีวิตเมื่อจบ')],
+          [Clock3, formatPlaytime(record.elapsedMs), t('Playtime', 'เวลาเล่น')],
+          [Skull, Object.values(record.enemyStats || {}).reduce((sum, enemy) => sum + enemy.slain, 0), t('Enemies defeated', 'ศัตรูที่ปราบได้')],
+          [FlaskConical, count(stats.potionsUsed), t('Potions used', 'ยาที่ใช้')],
         ].map(([Icon, value, label]) => <div key={label}><Icon size={15} /><strong>{value}</strong><span>{label}</span></div>)}
       </div>
       <div className="history-seed-row"><p><span>{t('JOURNEY SEED', 'รหัสเส้นทาง')}</span><code>{String(record.seed ?? '—')}</code></p><button className="history-replay" onClick={() => onReplay?.(record)} disabled={!onReplay}><RotateCcw size={15} />{t('Replay this seed', 'เล่นรหัสนี้อีกครั้ง')}<ArrowRight size={15} /></button></div>
       <p className="history-replay-note">{t('Replay opens legend selection with this seed. Your recorded journey stays in the archive.', 'การเล่นซ้ำจะเปิดหน้าเลือกตัวละครพร้อมรหัสนี้ บันทึกเดิมยังคงอยู่ในคลัง')}</p>
 
-      <section className="history-relic-section"><h3><Sparkles size={16} />{t('Relics', 'วัตถุตำนาน')}<span>{relics.length}</span></h3>{relics.length ? <div className="history-relic-list">{relics.map(relic => <div key={relic.id}><Sparkles size={17} /><p><strong>{lang === 'th' ? relic.nameTh : relic.name}</strong><span>{lang === 'th' ? relic.descriptionTh : relic.description}</span></p></div>)}</div> : <p className="history-empty-detail">{t('No relics recorded.', 'ไม่มีวัตถุตำนานที่บันทึกไว้')}</p>}</section>
+      <RecordedRoute rooms={record.rooms || []} lang={lang} />
+      <section className="history-relic-section"><h3><FlaskConical size={16} />{t('Final potion belt', 'เข็มขัดยาเมื่อจบ')}<span>{potions.filter(Boolean).length}</span></h3>{potions.length ? <div className="history-relic-list">{potions.map((id, index) => <div key={index}>{id ? <ItemArt kind="potion" id={id} size={31} /> : <FlaskConical size={17} />}<p><strong>{id ? lang === 'th' ? POTIONS[id].nameTh : POTIONS[id].name : t('Empty slot', 'ช่องว่าง')}</strong>{id && <span>{lang === 'th' ? POTIONS[id].descriptionTh : POTIONS[id].description}</span>}</p></div>)}</div> : <p className="history-empty-detail">{t('No potion belt recorded.', 'ไม่มีข้อมูลเข็มขัดยา')}</p>}</section>
+      <section className="history-relic-section"><h3><Sparkles size={16} />{t('Relics', 'วัตถุตำนาน')}<span>{relics.length}</span></h3>{relics.length ? <div className="history-relic-list">{relics.map(relic => <div key={relic.id}><ItemArt kind="relic" id={relic.id} size={31} /><p><strong>{lang === 'th' ? relic.nameTh : relic.name}</strong><span>{lang === 'th' ? relic.descriptionTh : relic.description}</span></p></div>)}</div> : <p className="history-empty-detail">{t('No relics recorded.', 'ไม่มีวัตถุตำนานที่บันทึกไว้')}</p>}</section>
       <section className="history-deck-section"><h3><Layers size={16} />{t('Final deck', 'สำรับเมื่อจบ')}<span>{Array.isArray(record.deck) ? record.deck.length : 0}</span></h3><div className="history-deck-grid">{deck.map(entry => <div key={entry.key} className="history-deck-card">{renderCard ? renderCard({ instance: entry.instance, lang, compact: true, heroClass: hero.id }) : <article className="history-card-fallback">{lang === 'th' ? getCard(entry.instance)?.nameTh || entry.instance.id : getCard(entry.instance)?.name || entry.instance.id}</article>}<span className="history-card-quantity">×{entry.quantity}</span></div>)}</div>{!deck.length && <p className="history-empty-detail">{t('No deck recorded.', 'ไม่มีสำรับที่บันทึกไว้')}</p>}</section>
     </div>}
   </details>;
@@ -178,13 +211,34 @@ function HistoryEntry({ record, lang, onReplay, renderCard }) {
 
 export function RunHistory({ lang, history = [], onReplay, renderCard }) {
   const t = (en, th) => text(lang, en, th);
-  const records = useMemo(() => (Array.isArray(history) ? [...history] : []).filter(record => record && typeof record === 'object').sort((a, b) => endedDate(b.endedAt, lang).timestamp - endedDate(a.endedAt, lang).timestamp).slice(0, 20), [history, lang]);
+  const [character, setCharacter] = useState('all');
+  const [outcome, setOutcome] = useState('all');
+  const [page, setPage] = useState(0);
+  const records = useMemo(() => history.filter(record => (character === 'all' || record.classId === character) && (outcome === 'all' || record.result === outcome)), [history, character, outcome]);
   const victories = records.filter(record => record.result === 'victory').length;
+  const pageSize = 10;
+  const pageCount = Math.max(1, Math.ceil(records.length / pageSize));
+  const visiblePage = Math.min(page, pageCount - 1);
+  const visible = records.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize);
+  const characters = [
+    { value: 'all', label: t('All characters', 'ทุกตัวละคร') },
+    ...Object.values(CLASSES).map(hero => ({ value: hero.id, label: t(hero.name, hero.nameTh) })),
+  ];
+  const outcomes = [
+    { value: 'all', label: t('All outcomes', 'ทุกผลลัพธ์') },
+    { value: 'victory', label: t('Victory', 'ชนะ') },
+    { value: 'defeat', label: t('Defeat', 'พ่ายแพ้') },
+    { value: 'abandoned', label: t('Abandoned', 'ยุติการเดินทาง') },
+  ];
 
   return <div className={`run-history ${lang === 'th' ? 'history-thai' : ''}`}>
-    <p className="modal-description">{t('The last 20 journeys on this device. Open a record to inspect its final deck and relics, or walk the same seeded path with a new legend.', 'บันทึกการเดินทางล่าสุด 20 ครั้งบนอุปกรณ์นี้ เปิดดูสำรับและวัตถุตำนานเมื่อจบ หรือกลับไปเดินเส้นทางรหัสเดิมด้วยตัวละครใหม่')}</p>
-    {records.length > 0 && <div className="history-summary-strip"><span><ScrollText size={16} /><b>{records.length}</b>{t('recorded', 'บันทึก')}</span><span><Crown size={16} /><b>{victories}</b>{t('victories', 'สำเร็จตำนาน')}</span><small>{t('Most recent first', 'เรียงจากครั้งล่าสุด')}</small></div>}
-    {records.length ? <div className="history-list">{records.map((record, index) => <HistoryEntry key={record.id || `${record.endedAt}-${index}`} record={record} lang={lang} onReplay={onReplay} renderCard={renderCard} />)}</div> : <div className="history-empty"><ScrollText size={43} /><h3>{t('Your story starts here.', 'เรื่องราวของเจ้าเริ่มที่นี่')}</h3><p>{t('Completed and ended journeys will appear here, along with their cards, relics, and seed.', 'การเดินทางที่สิ้นสุดแล้วจะปรากฏที่นี่ พร้อมไพ่ วัตถุตำนาน และรหัสเส้นทาง')}</p></div>}
+    {history.length > 0 && <><div className="history-summary-strip"><span><ScrollText size={16} /><b>{records.length}</b>{t('recorded', 'บันทึก')}</span><span><Crown size={16} /><b>{victories}</b>{t('victories', 'สำเร็จตำนาน')}</span><small>{t('Most recent first', 'เรียงจากครั้งล่าสุด')}</small></div>
+      <div className="history-filters">
+        <GameSelect aria-label={t('Filter by character', 'กรองตามตัวละคร')} value={character} onValueChange={value => { setCharacter(value); setPage(0); }} options={characters} />
+        <GameSelect aria-label={t('Filter by outcome', 'กรองตามผลการเดินทาง')} value={outcome} onValueChange={value => { setOutcome(value); setPage(0); }} options={outcomes} />
+      </div></>}
+    {visible.length ? <div className="history-list">{visible.map(record => <HistoryEntry key={record.id} record={record} lang={lang} onReplay={onReplay} renderCard={renderCard} />)}</div> : <div className="history-empty"><ScrollText size={36} /><h3>{history.length ? t('No journeys match these filters.', 'ไม่มีการเดินทางตรงกับตัวกรอง') : t('No finished journeys yet', 'ยังไม่มีการเดินทางที่สิ้นสุด')}</h3>{!history.length && <p>{t('A run appears here once you win, lose, or start a new journey in its place.', 'บันทึกจะปรากฏเมื่อชนะ พ่ายแพ้ หรือเริ่มการเดินทางใหม่แทนครั้งเดิม')}</p>}</div>}
+    {pageCount > 1 && <div className="history-pagination"><button type="button" disabled={visiblePage === 0} onClick={() => setPage(visiblePage - 1)}>{t('Previous', 'ก่อนหน้า')}</button><span aria-live="polite">{visiblePage + 1} / {pageCount}</span><button type="button" disabled={visiblePage === pageCount - 1} onClick={() => setPage(visiblePage + 1)}>{t('Next', 'ถัดไป')}</button></div>}
     <p className="history-device-note"><Shield size={13} />{t('History is saved in this browser on this device.', 'บันทึกเก็บไว้ในเบราว์เซอร์บนอุปกรณ์นี้')}</p>
   </div>;
 }

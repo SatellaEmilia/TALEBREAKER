@@ -119,6 +119,8 @@ img { max-width: 100%; }
 .run-status { display: flex; align-items: center; position: relative; z-index: 4; flex-shrink: 0; min-height: 81px; gap: 32px; padding: 8px 4.4%; }
 .hero-identity { display: flex; align-items: center; gap: 11px; padding-right: 28px; border-right: 1px solid #c6a56c24; }
 .hero-avatar { overflow: hidden; width: 43px; height: 45px; border: 1px solid #c6a56c70; background: #1d3429; clip-path: polygon(12% 0, 88% 0, 100% 12%, 100% 88%, 88% 100%, 12% 100%, 0 88%, 0 12%); }
+.hero-avatar { flex-shrink: 0; padding: 0; }
+.hero-avatar:hover, .hero-avatar:focus-visible { border-color: #e8c680; background: #315143; outline: 2px solid #e8c680; outline-offset: -4px; }
 .hero-avatar img { width: 71px; max-width: none; margin: -2px 0 0 -12px; }
 .hero-identity strong { display: block; font: 500 17px/1.1 var(--font-editorial); letter-spacing: .4px; color: #e7decb; }
 .hero-identity small { display: block; margin-top: 5px; color: #8d9a88; font-size: 9px; }

@@ -8,7 +8,7 @@
 .legend-choice:hover { transform: translateY(-4px); border-color: var(--legend-color); background: #204b35; }
 .legend-choice.selected { color: #ffe9b9; background: #254a32; border-color: var(--legend-color); box-shadow: inset 0 -4px 0 var(--legend-color), inset 2px 2px 0 #416442, 3px 4px 0 #041a14; }
 .legend-portrait { display: flex; flex-shrink: 0; align-items: flex-end; justify-content: center; width: 100%; height: 126px; overflow: hidden; margin-bottom: 6px; background: repeating-linear-gradient(0deg, transparent 0 15px, #e1d39705 15px 16px); border-bottom: 2px solid #638051; }
-.legend-portrait img { display: block; width: 128px; height: 128px; max-width: none; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(3px 3px 0 #031a13); }
+.legend-portrait :is(img, .hero-portrait-art) { display: block; width: 128px; height: 128px; max-width: none; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(3px 3px 0 #031a13); }
 .legend-choice.selected .legend-portrait { border-bottom-color: var(--legend-color); }
 .legend-choice-name { display: flex; align-items: center; justify-content: center; min-height: 36px; font: 500 19px/1.05 var(--font-display); color: #e8dbb2; }
 .legend-choice.selected .legend-choice-name { color: #fff0c5; }
@@ -46,15 +46,14 @@
 .collection-tabs > button { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 47px; padding: 8px 5px; font: 14px/1.12 var(--font-display); color: #bdcbaa; text-align: center; border: 2px solid #59784f; background: #193d2c; box-shadow: 2px 3px 0 #062218; transition: background .12s steps(1, end), border-color .12s steps(1, end); }
 .collection-tabs > button:hover { border-color: var(--legend-color); background: #295137; }
 .collection-tabs > button[aria-pressed='true'] { color: #ffedbc; border-color: var(--legend-color); background: #31553a; box-shadow: inset 0 -3px 0 var(--legend-color), 2px 3px 0 #062218; }
-.library-filters { display: grid; grid-template-columns: minmax(180px, 1fr) 125px 133px 126px; gap: 11px; align-items: stretch; margin-bottom: 17px; }
+.library-filters { display: grid; grid-template-columns: minmax(180px, 1fr) 125px 140px 126px; gap: 11px; align-items: stretch; margin-bottom: 17px; }
 .library-search { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 39px; padding: 0 12px; background: #082a20; border: 2px solid #6c8256; box-shadow: inset 2px 2px 0 #041c16; color: #b8c49c; }
 .library-search:focus-within { border-color: #e8c78a; }
 .library-search input { min-width: 0; width: 100%; height: 36px; margin: 0; padding: 0; border: none; outline: none; background: transparent; color: #ecdfb6; font-family: var(--font-ui); font-size: 13px; }
 .library-search input:focus-visible { outline: none; }
 .library-search input::placeholder { color: #8aa785; opacity: 1; }
 .library-search input::-webkit-search-cancel-button { cursor: pointer; }
-.library-filters select { min-width: 0; padding: 7px 8px; color: #ddd5a9; font: 12px var(--font-ui); background: #234c35; border: 2px solid #6d8657; border-radius: 0; box-shadow: 2px 2px 0 #09271b; cursor: pointer; }
-.library-filters select option { background: #153d2b; color: #f0e2b6; }
+.library-filters .game-select-trigger { padding-inline: 8px; }
 .upgrade-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 8px; color: #c5cfa7; font-size: 12px; background: #234c35; border: 2px solid #6d8657; box-shadow: 2px 2px 0 #09271b; }
 .upgrade-toggle svg { color: #c8b57e; }
 .upgrade-toggle[aria-pressed='true'] { background: #44552f; border-color: #d6bb77; color: #ffe6a9; box-shadow: inset 0 -2px 0 #937f4d, 2px 2px 0 #09271b; }
@@ -160,7 +159,7 @@
   .main-header nav button { font-size: 12px; }
   .legend-choices { gap: 10px; }
   .legend-portrait { height: 110px; }
-  .legend-portrait img { width: 120px; height: 120px; }
+  .legend-portrait :is(img, .hero-portrait-art) { width: 120px; height: 120px; }
   .legend-choice { min-height: 190px; padding: 7px 5px 11px; }
   .legend-choice-name { font-size: 17px; min-height: 35px; }
   .legend-choice > small { font-size: 10px; }
@@ -174,9 +173,9 @@
   .legend-start .gold-button { min-width: 190px; }
   .collection-tabs { gap: 7px; }
   .collection-tabs > button { font-size: 12px; min-height: 45px; }
-  .library-filters { grid-template-columns: minmax(150px, 1fr) 108px 113px 110px; gap: 8px; }
+  .library-filters { grid-template-columns: minmax(150px, 1fr) 125px 135px 110px; gap: 8px; }
   .library-search { padding: 0 9px; }
-  .library-search input, .library-filters select, .upgrade-toggle { font-size: 11px; }
+  .library-search input, .upgrade-toggle { font-size: 11px; }
   .card-library-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 23px 18px; }
   .card-inspector { grid-template-columns: 185px minmax(0, 1fr); gap: 25px; padding: 22px; }
   .card-inspector > .game-card { width: 185px; }
@@ -184,7 +183,7 @@
 }
 @media (max-width: 720px) {
   .collection-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-  .library-filters { grid-template-columns: minmax(120px, 1fr) 1fr; gap: 10px; }
+  .library-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .library-search { grid-column: 1 / -1; }
   .library-filters .upgrade-toggle { grid-column: 1 / -1; min-height: 36px; }
   .card-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -207,7 +206,7 @@
   .legend-choices { display: flex; gap: 12px; width: 100%; overflow-x: auto; overflow-y: hidden; margin: 17px 0 21px; padding: 5px 4px 13px; scroll-snap-type: x proximity; scroll-padding-inline: 4px; scrollbar-width: thin; }
   .legend-choice { flex: 0 0 132px; width: 132px; min-height: 198px; padding: 7px 7px 12px; scroll-snap-align: center; }
   .legend-portrait { height: 116px; }
-  .legend-portrait img { width: 128px; height: 128px; }
+  .legend-portrait :is(img, .hero-portrait-art) { width: 128px; height: 128px; }
   .legend-choice-name { min-height: 34px; font-size: 18px; }
   .legend-choice > small { font-size: 10px; }
   .legend-check { top: 4px; right: 4px; padding: 2px; width: 13px; height: 13px; }
@@ -234,7 +233,6 @@
   .library-filters { gap: 9px; }
   .library-search { min-height: 40px; gap: 7px; }
   .library-search input { font-size: 12px; height: 35px; }
-  .library-filters select { font-size: 11px; min-height: 37px; }
   .upgrade-toggle { font-size: 12px; }
   .library-result-count { font-size: 12px; gap: 7px; margin-bottom: 15px; }
   .library-result-count > span { font-size: 9px; text-align: right; }
@@ -310,7 +308,7 @@
   .legend-choices { margin: 12px 0 16px; gap: 12px; }
   .legend-choice { min-height: 158px; padding: 4px 8px 9px; }
   .legend-portrait { height: 88px; margin-bottom: 4px; }
-  .legend-portrait img { width: 100px; height: 100px; }
+  .legend-portrait :is(img, .hero-portrait-art) { width: 100px; height: 100px; }
   .legend-choice-name { min-height: 31px; font-size: 17px; }
   .legend-choice > small { font-size: 10px; margin-top: 3px; }
   .legend-details { padding: 16px 0 12px; gap: 22px; }

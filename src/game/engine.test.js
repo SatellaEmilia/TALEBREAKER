@@ -481,8 +481,8 @@ test('v3 saves preserve hero identity, powers, counters, and resource ownership;
   assert.equal(migrateRun(invalid), null)
 })
 
-test('eight potions have a bounded belt; healing works between battles without wasting a full-health dose', () => {
-  assert.equal(Object.keys(POTIONS).length, 8)
+test('twelve potions share a bounded belt; healing works between battles without wasting a full-health dose', () => {
+  assert.equal(Object.keys(POTIONS).length, 12)
   assert.equal(getPotion('missing'), null)
   const fresh = createCampaignRun(1)
   assert.deepEqual(fresh.potions, ['lotusDraught', null, null])
@@ -502,6 +502,7 @@ test('eight potions have a bounded belt; healing works between battles without w
 test('every combat potion applies its real effect, consumes one slot, and does not trigger card passives', () => {
   for (const potion of Object.values(POTIONS)) {
     const s = createRun(3, 'phaen'); s.hp = 40; s.potions[0] = potion.id
+    s.statuses.weak = 3; s.statuses.vulnerable = 2
     const original = structuredClone(s)
     const next = act(s, 'USE_POTION', { slot: 0, target: s.enemies[0].uid })
     assert.deepEqual(s, original); assert.notEqual(next, s)
@@ -516,6 +517,10 @@ test('every combat potion applies its real effect, consumes one slot, and does n
     if (potion.weak) assert.equal(next.enemies[0].statuses.weak, 3)
     if (potion.strength) assert.equal(next.statuses.strength, 2)
     if (potion.damage) assert.equal(next.enemies[0].hp, 6)
+    if (potion.vulnerable) assert.equal(next.enemies[0].statuses.vulnerable, 2)
+    if (potion.dexterity) assert.equal(next.powers.dexterity, 2)
+    if (potion.nextAttack) assert.equal(next.powers.nextAttack, 7)
+    if (potion.cleanse) { assert.equal(next.statuses.weak, 0); assert.equal(next.statuses.vulnerable, 0) }
     if (potion.target === 'enemy') {
       assert.equal(act(s, 'USE_POTION', { slot: 0 }), s)
       assert.equal(act(s, 'USE_POTION', { slot: 0, target: 0 }), s)
@@ -719,6 +724,76 @@ const bossEncounter = floor => {
   s.stats.actsCleared = Math.floor((floor - 1) / 10)
   return act(s, 'CHOOSE_NODE', { nodeId: `f${floor}-boss` })
 }
+
+test('overflow potion offers survive reload and can be claimed or declined exactly once', () => {
+  const battle = bossEncounter(10)
+  battle.potions = ['lotusDraught', 'jadeWard', 'sunDrop']
+  for (const enemy of battle.enemies) { enemy.hp = 1; enemy.statuses.poison = 1 }
+  const rewarded = act(battle, 'END_TURN')
+  assert.equal(rewarded.phase, 'relic')
+  assert.ok(POTIONS[rewarded.pendingPotion])
+  assert.equal(rewarded.rewardPotion, null)
+  assert.deepEqual(rewarded.potions, battle.potions)
+  assert.ok(rewarded.relicChoices.some(id => RELICS[id].rarity === 'ancient'))
+  const restored = migrateRun(JSON.parse(JSON.stringify(rewarded)))
+  assert.equal(restored.pendingPotion, rewarded.pendingPotion)
+  assert.equal(act(restored, 'CLAIM_REWARD_POTION'), restored)
+
+  const onMap = act(restored, 'CHOOSE_RELIC', { relicId: restored.relicChoices[0] })
+  assert.equal(onMap.pendingPotion, rewarded.pendingPotion)
+  const swapped = act(onMap, 'CLAIM_REWARD_POTION', { replaceSlot: 1 })
+  assert.deepEqual(swapped.potions, ['lotusDraught', rewarded.pendingPotion, 'sunDrop'])
+  assert.ok(swapped.discoveries.potions.includes(rewarded.pendingPotion))
+  assert.equal(act(swapped, 'CLAIM_REWARD_POTION', { replaceSlot: 2 }), swapped)
+
+  const freed = act(onMap, 'DISCARD_POTION', { slot: 0 })
+  assert.equal(act(freed, 'CLAIM_REWARD_POTION').potions[0], rewarded.pendingPotion)
+  assert.equal(act(onMap, 'SKIP_REWARD_POTION').pendingPotion, null)
+  assert.equal(act(onMap, 'CHOOSE_NODE', { nodeId: getAvailableNodes(onMap)[0].id }).pendingPotion, null)
+})
+
+test('relic sources and first-use triggers persist through a save', () => {
+  const map = act(winBattle(createRun(1)), 'SKIP_REWARD')
+  const event = act(map, 'CHOOSE_NODE', { nodeId: 'f2-event' })
+  const blessed = act(event, 'EVENT_CHOICE', { choiceId: 'relic' })
+  assert.ok(blessed.discoveries.relics.includes('hermitSash'))
+  assert.equal(blessed.gold, event.gold - event.event.relicCost)
+  assert.equal(act(blessed, 'EVENT_CHOICE', { choiceId: 'relic' }), blessed)
+  const shop = act(map, 'CHOOSE_NODE', { nodeId: 'f2-shop' })
+  assert.ok(shop.shopRelics.some(item => item.relicId === 'whiteElephantStamp'))
+
+  const battle = createRun(1)
+  battle.relics.push('suvannamacchaComb', 'paintedGong', 'hermitSash')
+  battle.potions = ['jadeWard', 'jadeWard', null]
+  const openingBlock = act(battle, 'PLAY_CARD', { index: battle.hand.findIndex(card => card.id === 'guard') })
+  assert.equal(openingBlock.lastEffect.block, getCard('guard').block + 2)
+  const firstPotion = act(openingBlock, 'USE_POTION', { slot: 0 })
+  assert.equal(firstPotion.lastEffect.drawn, 2)
+  const reloaded = migrateRun(JSON.parse(JSON.stringify(firstPotion)))
+  const secondPotion = act(reloaded, 'USE_POTION', { slot: 1 })
+  assert.equal(secondPotion.lastEffect.drawn, 0)
+  assert.equal(act(act(secondPotion, 'END_TURN'), 'END_TURN').energy, battle.maxEnergy + 1)
+})
+
+test('encounter ledger tracks defeated roots and bosses without counting withered summons as kills', () => {
+  let battle = bossEncounter(10)
+  const boss = battle.enemies.find(enemy => enemy.id === 'rootwarden')
+  const firstRoot = battle.enemies.find(enemy => enemy.id === 'rootbud')
+  assert.deepEqual(battle.enemyStats.rootbud, { encountered: 2, slain: 0 })
+
+  battle.potions[0] = 'thunderPearl'
+  battle = act(battle, 'USE_POTION', { slot: 0, target: firstRoot.uid })
+  assert.deepEqual(battle.enemyStats.rootbud, { encountered: 2, slain: 1 })
+  assert.deepEqual(battle.enemyLedger[firstRoot.uid], { id: 'rootbud', floor: 10, slain: true })
+  const woundedBoss = battle.enemies.find(enemy => enemy.uid === boss.uid)
+  woundedBoss.hp = 1; woundedBoss.statuses.poison = 1
+  const won = act(battle, 'END_TURN')
+  assert.deepEqual(won.enemyStats.rootwarden, { encountered: 1, slain: 1 })
+  assert.deepEqual(won.enemyStats.rootbud, { encountered: 2, slain: 1 })
+  const restored = migrateRun(JSON.parse(JSON.stringify(won)))
+  assert.deepEqual(restored.enemyStats, won.enemyStats)
+  assert.deepEqual(restored.enemyLedger, won.enemyLedger)
+})
 
 test('Rootwarden roots are targetable conduits; destroying one weakens its charged attack and both cancel it', () => {
   let s = bossEncounter(10)

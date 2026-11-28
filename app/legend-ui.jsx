@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Heart, Search, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Check, Heart, Search, Shirt, Sparkles, Zap } from 'lucide-react';
 import { CARDS, CLASSES, getClass } from '../src/game/engine';
+import GameSelect from './game-select';
+import HeroPortrait from './hero-portrait';
 
-export function heroImage(id, action = false) {
-  return id === 'hanuman' ? `/art/pixel/hanuman${action ? '-action' : ''}.png` : `/art/pixel/classes/${id}${action ? '-action' : ''}.png`;
-}
+export { heroImage } from './hero-portrait';
 
-export function LegendRoster({ lang, selected, onSelect, onStart, onBrowse, hasProgress, renderCard, children }) {
+export function LegendRoster({ lang, selected, onSelect, onStart, onBrowse, onWardrobe, outfits = {}, hasProgress, renderCard, children }) {
   const t = (en, th) => lang === 'th' ? th : en;
   const hero = getClass(selected);
   const starter = [...new Set(hero.starter || [])];
@@ -16,14 +16,20 @@ export function LegendRoster({ lang, selected, onSelect, onStart, onBrowse, hasP
     <p className="modal-description">{t('Five legends. Five ways to shape the same journey. Choose a hero to see their starting techniques and unique gift.', 'ห้าตัวละคร ห้ารูปแบบการเดินทาง เลือกตัวละครเพื่อดูวิชาเริ่มต้นและความสามารถเฉพาะตัว')}</p>
     <div className="legend-choices" role="group" aria-label={t('Choose your legend', 'เลือกตัวละคร')}>
       {Object.values(CLASSES).map(entry => <button key={entry.id} aria-pressed={entry.id === hero.id} className={`legend-choice ${entry.id === hero.id ? 'selected' : ''}`} style={{ '--legend-color': entry.color }} onClick={event => { onSelect(entry.id); event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' }); }}>
-        <span className="legend-portrait"><img src={heroImage(entry.id)} alt="" /></span>
+        <span className="legend-portrait"><HeroPortrait classId={entry.id} outfit={outfits[entry.id]} /></span>
         <span className="legend-choice-name">{lang === 'th' ? entry.nameTh : entry.name}</span>
         <small>{lang === 'th' ? entry.titleTh : entry.title}</small>
         {entry.id === hero.id && <Check size={15} className="legend-check" />}
       </button>)}
     </div>
     <section className="legend-details" style={{ '--legend-color': hero.color }} aria-live="polite">
-      <div className="legend-overview"><span className="eyebrow">{t('YOUR LEGEND', 'ตำนานของเจ้า')}</span><h3>{lang === 'th' ? hero.nameTh : hero.name}</h3><p>{lang === 'th' ? hero.descriptionTh : hero.description}</p><div className="legend-stats"><span><Heart size={15} />{hero.hp} {t('HEALTH', 'พลังชีวิต')}</span><span><Zap size={15} />3 {t('ENERGY', 'พลังงาน')}</span></div><div className="legend-passive"><Sparkles size={20} /><p><strong>{t('Signature gift', 'พลังเฉพาะตัว')}</strong>{lang === 'th' ? hero.passiveTh : hero.passive}</p></div><button className="text-button" onClick={() => onBrowse(hero.id)}>{t('Explore this card collection', 'ดูไพ่ของตัวละครนี้')}<ArrowRight size={14} /></button></div>
+      <div className="legend-overview">
+        <span className="eyebrow">{t('YOUR LEGEND', 'ตำนานของเจ้า')}</span><h3>{lang === 'th' ? hero.nameTh : hero.name}</h3><p>{lang === 'th' ? hero.descriptionTh : hero.description}</p>
+        <div className="legend-stats"><span><Heart size={15} />{hero.hp} {t('HEALTH', 'พลังชีวิต')}</span><span><Zap size={15} />3 {t('ENERGY', 'พลังงาน')}</span></div>
+        <div className="legend-passive"><Sparkles size={20} /><p><strong>{t('Signature gift', 'พลังเฉพาะตัว')}</strong>{lang === 'th' ? hero.passiveTh : hero.passive}</p></div>
+        {onWardrobe && <button type="button" className="text-button" onClick={() => onWardrobe(hero.id)}><Shirt size={16} />{t('Customize outfit', 'แต่งชุดตัวละคร')}</button>}
+        <button className="text-button" onClick={() => onBrowse(hero.id)}>{t('Explore this card collection', 'ดูไพ่ของตัวละครนี้')}<ArrowRight size={14} /></button>
+      </div>
       <div className="legend-starter"><h4>{t('Starting techniques', 'วิชาเริ่มต้น')}</h4><p>{t('10 cards · four Strikes, four Guards, two signature techniques.', 'ไพ่ 10 ใบ · โจมตี 4 ป้องกัน 4 และวิชาเฉพาะตัว 2 ใบ')}</p><div className="starter-cards">{starter.map(id => <div key={id}>{renderCard({ instance: { id }, lang, compact: true, heroClass: hero.id })}<span className="starter-quantity">×{hero.starter.filter(c => c === id).length}</span></div>)}</div></div>
     </section>
     {children}
@@ -52,12 +58,34 @@ export function TechniqueLibrary({ lang, initialClass, renderCard }) {
   const inspector = useRef(null);
   useEffect(() => { if (inspected) inspector.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }, [inspected]);
   const t = (en, th) => lang === 'th' ? th : en;
-  const cards = useMemo(() => Object.values(CARDS).filter(card => (collection === 'all' || card.classId === collection || card.classId === 'neutral') && (type === 'all' || card.type === type) && (rarity === 'all' || card.rarity === rarity) && `${card.name} ${card.nameTh} ${card.description} ${card.descriptionTh}`.toLowerCase().includes(query.trim().toLowerCase())), [collection, query, type, rarity]);
-  const detail = inspected && CARDS[inspected];
+  const cards = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return Object.values(CARDS).filter(card => (collection === 'all' || card.classId === collection || card.classId === 'neutral')
+      && (type === 'all' || card.type === type)
+      && (rarity === 'all' || card.rarity === rarity)
+      && `${card.name} ${card.nameTh} ${card.description} ${card.descriptionTh}`.toLowerCase().includes(term));
+  }, [collection, query, type, rarity]);
+  const detail = cards.find(card => card.id === inspected);
+  const types = [
+    { value: 'all', label: t('All types', 'ทุกประเภท') },
+    { value: 'attack', label: t('Attacks', 'โจมตี') },
+    { value: 'skill', label: t('Skills', 'ทักษะ') },
+    { value: 'power', label: t('Powers', 'พลัง') },
+  ];
+  const rarities = [
+    { value: 'all', label: t('All rarities', 'ทุกระดับ') },
+    { value: 'common', label: t('Common', 'ทั่วไป') },
+    { value: 'uncommon', label: t('Uncommon', 'พิเศษ') },
+    { value: 'rare', label: t('Rare', 'หายาก') },
+  ];
   return <div className="technique-library">
-    <p className="modal-description">{t('150 original techniques. Inspect any card, compare its upgrade, and plan a deck before you begin.', 'วิชาต้นฉบับ 150 ใบ สำรวจไพ่ เปรียบเทียบการอัปเกรด และวางแผนสำรับก่อนเริ่มเล่น')}</p>
     <div className="collection-tabs" role="group" aria-label={t('Card collections', 'ชุดไพ่')}><button aria-pressed={collection === 'all'} onClick={() => { setCollection('all'); setInspected(null); }}>{t('All legends', 'ทั้งหมด')}</button>{Object.values(CLASSES).map(hero => <button key={hero.id} aria-pressed={collection === hero.id} style={{ '--legend-color': hero.color }} onClick={() => { setCollection(hero.id); setInspected(null); }}>{lang === 'th' ? hero.nameTh : hero.name}</button>)}</div>
-    <div className="library-filters"><label className="library-search"><Search size={16} /><input type="search" placeholder={t('Search cards or effects…', 'ค้นหาชื่อไพ่หรือเอฟเฟกต์…')} value={query} onChange={e => { setQuery(e.target.value); setInspected(null); }} aria-label={t('Search techniques', 'ค้นหาวิชา')} /></label><select aria-label={t('Card type', 'ประเภทไพ่')} value={type} onChange={e => setType(e.target.value)}>{[['all', 'All types', 'ทุกประเภท'], ['attack', 'Attacks', 'โจมตี'], ['skill', 'Skills', 'ทักษะ'], ['power', 'Powers', 'พลัง']].map(([id, en, th]) => <option key={id} value={id}>{t(en, th)}</option>)}</select><select aria-label={t('Card rarity', 'ความหายาก')} value={rarity} onChange={e => setRarity(e.target.value)}>{[['all', 'All rarities', 'ทุกระดับ'], ['common', 'Common', 'ทั่วไป'], ['uncommon', 'Uncommon', 'พิเศษ'], ['rare', 'Rare', 'หายาก']].map(([id, en, th]) => <option key={id} value={id}>{t(en, th)}</option>)}</select><button className="upgrade-toggle" aria-pressed={upgraded} onClick={() => setUpgraded(!upgraded)}><Sparkles size={14} />{t('Upgraded', 'อัปเกรด')}{upgraded && <Check size={13} />}</button></div>
+    <div className="library-filters">
+      <label className="library-search"><Search size={16} /><input type="search" placeholder={t('Search cards or effects…', 'ค้นหาชื่อไพ่หรือเอฟเฟกต์…')} value={query} onChange={e => { setQuery(e.target.value); setInspected(null); }} aria-label={t('Search techniques', 'ค้นหาวิชา')} /></label>
+      <GameSelect aria-label={t('Card type', 'ประเภทไพ่')} value={type} onValueChange={setType} options={types} />
+      <GameSelect aria-label={t('Card rarity', 'ความหายาก')} value={rarity} onValueChange={setRarity} options={rarities} />
+      <button className="upgrade-toggle" aria-pressed={upgraded} onClick={() => setUpgraded(!upgraded)}><Sparkles size={14} />{t('Upgraded', 'อัปเกรด')}{upgraded && <Check size={13} />}</button>
+    </div>
     <div className="library-result-count" role="status">{cards.length} {t('techniques', 'วิชา')}<span>{t('Click a card to inspect', 'คลิกไพ่เพื่อดูรายละเอียด')}</span></div>
     {detail && <section ref={inspector} className="card-inspector" aria-label={t('Card details', 'รายละเอียดไพ่')}>{renderCard({ instance: { id: detail.id, upgraded }, lang, compact: true, heroClass: collection === 'all' ? 'hanuman' : collection })}<div><span className="eyebrow">{t('TECHNIQUE DETAILS', 'รายละเอียดวิชา')}</span><h3>{lang === 'th' ? detail.nameTh : detail.name}</h3><p>{t('Compare both forms. Upgrades last for the rest of your current journey.', 'เปรียบเทียบไพ่ทั้งสองแบบ การอัปเกรดคงอยู่จนจบการเดินทางปัจจุบัน')}</p><button className="text-button" onClick={() => setUpgraded(!upgraded)}>{upgraded ? t('View base card', 'ดูไพ่พื้นฐาน') : t('View upgraded card', 'ดูไพ่อัปเกรด')}<ArrowRight size={14} /></button><button className="text-button" onClick={() => setInspected(null)}>{t('Close details', 'ปิดรายละเอียด')}</button></div></section>}
     <div className="card-library-grid">{cards.map(card => renderCard({ key: card.id, instance: { id: card.id, upgraded }, lang, compact: true, heroClass: collection === 'all' ? 'hanuman' : collection, onClick: () => setInspected(card.id) }))}</div>

@@ -1,9 +1,14 @@
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
+import { handleCoopApi, isCoopApiPath } from "./coop-api";
+
+type Env = Cloudflare.Env & { COOP_ADMIN_EMAIL?: string };
 
 const worker = {
-  fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+  fetch(request: Request, env: Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    const pathname = new URL(request.url).pathname;
+    if (isCoopApiPath(pathname)) return handleCoopApi(request, env.DB, env.COOP_ADMIN_EMAIL);
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.

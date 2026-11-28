@@ -1,5 +1,27 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795325906710,
+      "tag": "0000_coop_accounts_and_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795327050156,
+      "tag": "0001_coop_guest_identities",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795329240950,
+      "tag": "0002_coop_world_boss",
+      "breakpoints": true
+    }
+  ]
 }

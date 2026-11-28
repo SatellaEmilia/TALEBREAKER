@@ -1,8 +1,8 @@
 # TALEBREAKERS · Legends Reawakened
 
-A browser roguelike deck-building game inspired by วรรณคดีไทย. Choose from five playable legends in an original fantasy adventure across Himmapan, the Sea of Illusions, and the golden citadel of Lanka. Play directly without an account, with English and Thai interfaces and AI-generated 16-bit pixel art.
+A browser roguelike deck-building game inspired by วรรณคดีไทย. Choose from five playable legends in an original fantasy adventure across Himmapan, the Sea of Illusions, and the golden citadel of Lanka. Play solo or share a private online co-op room with one friend. Both modes support English and Thai.
 
-The campaign has **30 stages across three acts, 150 original card techniques, 16 enemy types, 23 relics, eight potion types, and 75–84 connected map nodes per seed**. Branching paths lead to battles, elite enemies, local story events, treasure rooms, merchants, and camps. Glowing trails show the legal next rooms; choosing one commits the route. Each act includes a treasure room and a camp before its boss. The Ancient Rootwarden, Queen Beneath the Tide, and Tenfold King await on stages 10, 20, and 30.
+The campaign has **30 stages across three acts, 150 original card techniques, 27 relics, 12 potions, and 75–84 connected map nodes per seed**. Branching paths lead to battles, elite enemies, local story events, treasure rooms, merchants, and camps. Glowing trails show the legal next rooms; choosing one commits the route. Each act includes a treasure room and a camp before its boss. The Ancient Rootwarden, Queen Beneath the Tide, and Tenfold King await on stages 10, 20, and 30.
 
 Combat starts with three energy per turn, five-card draws, visible enemy intentions, Block, Strength, Weak, Vulnerable, and Burn. Win cards, spend gold, rest, and permanently upgrade techniques during a run. Elite victories offer upgraded cards and a guaranteed new relic. Battles can also drop a potion. Carry three potions and use them without spending Energy; healing potions can be used between fights. Merchants sell cards, relics and potions, and offer one paid card removal per visit with an increasing price across visits. Hanuman starts with the Immortal Spirit relic, granting three Block at the beginning of every battle; the other legends begin with their own signature relics. Completing each of the first two acts adds 12 maximum HP, restores health, increases energy per turn, and offers a choice of three relics with real passive effects.
 
@@ -22,6 +22,8 @@ Existing v4 saves preserve their progress and safely initialize boss mechanics o
 
 ## Play
 
+Sign in, create a Talebreakers account, or enter a display name to play as a guest before opening the title menu. Returning players with an active session go straight to the menu. Your browser uses the same session for solo journeys and online co-op. Open **Player account** from the title menu to sign out or end a guest session and return to the player access screen.
+
 - Click or tap a card. Cards that target an enemy—including the Enchanted Melody skill—then require you to select an enemy. Self-targeted cards resolve immediately; all-enemy attacks affect every living opponent.
 - Read enemy intentions before spending energy. Block absorbs damage and expires at the beginning of your next turn.
 - Use **1–9** to select a card, **Enter** to use a selected targeted card on the first living enemy, **Escape** to cancel targeting or close a dialog, and **E** or **Space** to end your turn.
@@ -34,7 +36,25 @@ Render a stereo WAV reference mix with `npm run preview:music`. It writes `outpu
 
 Choose **Music → Spotify** from the title menu, the musical-note control, or Settings to listen through Spotify's official embedded player on the game page. Paste a Spotify song, album, playlist link, embed link or URI and choose **Load player**, then press **Play** in the Spotify player. The floating player stays mounted across game dialogs and can be minimized while listening. **Stop and close** removes the player and stops its playback; loading the saved choice opens it again. Choosing **Original score** removes the Spotify player and resumes the adaptive soundtrack. Spotify listening fades out the original score while retaining game sound effects and the saved music volume. The game's mute control affects game audio; Spotify's own controls handle its playback. A song or artist name can open a separate Spotify search to find a link, while a playlist's songs can be selected directly in the embedded player. The selected link and music source save in this browser, but playback requires pressing Play again after a page reload. Spotify controls sign-in, availability and full-track versus preview access. No Spotify API key, client secret, custom audio streaming or downloading is used. See [Spotify's Embed documentation](https://developer.spotify.com/documentation/embeds) and [Widget Terms](https://developer.spotify.com/documentation/embeds/terms) for service limitations and conditions.
 
-Progress, language, and mute preferences save automatically in this browser's local storage. Reloading opens a title menu with a preview of the saved run and a Continue action. New journeys offer three difficulty levels, an optional seed and one of three starting blessings. Finished runs and played runs replaced by a new journey are recorded in a local history (last 20), with deck, relics, statistics and seed replay. Settings → **Start a new journey** replaces the current run. Saves remain on the current browser and device. Existing v1, v2 and v3 saves migrate safely to v4 while preserving their existing route layout, class, deck and progress. Completed seven-stage saves can continue beyond stage seven with their deck, health, gold, and history preserved. New saves retain class, passive counters, and active combat powers. Starting another class explicitly begins a new journey; inspecting classes does not replace a saved run.
+Progress, language, and mute preferences save automatically in this browser's local storage. Reloading opens the title menu with a preview of the saved run and a Continue action. New journeys offer three difficulty levels, an optional seed and one of three starting blessings. Settings → **Start a new journey** replaces the current run. Existing v1, v2 and v3 saves migrate to v4 while preserving their route layout, class, deck and progress. Completed seven-stage saves can continue beyond stage seven with their deck, health, gold, and history preserved.
+
+Choose **Browse Compendium** on the entry screen or **Compendium** in the game menu to view every card, relic, potion, enemy, and chapter from the five bilingual **Timelines**. The full catalogue is available before signing in or starting a journey.
+
+In a player session, the Compendium also shows your **Statistics** and **Run History**. Statistics track discoveries, timeline milestones, playtime, outcomes, streaks, and wins by difficulty. The Bestiary tracks solo encounters and defeats. Run History preserves finished and abandoned solo journeys with their route, inventory, deck, and seed for replay. The archive imports previous local history. Older records may lack playtime and final inventory details.
+
+The verified Sites admin configured by `COOP_ADMIN_EMAIL` can sign in with ChatGPT from **Settings → Admin sign-in**. The admin sees **Solo stage testing** in the title menu and can choose any stage from 1 to 30, a legend, and a difficulty. During practice, select **Test stages** in the game header to restart at any stage. Practice runs are kept separate from saved journeys and run history.
+
+## Online co-op
+
+Choose **Play with a friend** from the title screen. The host creates a private room and shares its code or invitation link. After both players choose a legend, the host starts the expedition.
+
+The co-op expedition runs for 30 rooms through Himmapan, the Sea of Illusions, and Lanka. The Ancient Rootwarden and the Queen Beneath the Tide wait at the end of the first two acts. Each player has their own deck, hand, health, Block, and Energy. Play cards against shared enemies, watch who they intend to attack, and lock in when ready. The enemy turn starts once every standing player locks in. Choose separate rewards between battles and a relic each after the first two bosses.
+
+Room 30 is home to **สังข์ทอง**, a world boss with **1,000,000,000 HP** shared across all co-op expeditions. Both teammates have an opening round to deal damage before his lethal strike hits the entire party. Damage stays on the shared boss after a party falls. The live hit feed lists each player's display name and damage, and any signed-in co-op player can open it with **World boss**.
+
+Rooms save their progress on the server. Guests can resume in the same browser while their guest session is active. Players with an account sign in with their email address and a password of at least four characters.
+
+The configured Sites admin can use **Admin sign-in** on the co-op page, enter the game, and select **Test stages** to open a private practice expedition at any room from 1 to 30. Practice damage uses its own boss health and does not affect the live hit feed. The allowed verified account is configured through the hosted `COOP_ADMIN_EMAIL` runtime setting.
 
 ## Playable legends and cards
 
@@ -59,7 +79,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by the development server. The portable development profile starts on port 5173 by default.
+Open the local URL printed by the development server. The portable development profile starts on port 5173 by default. Player accounts and guest sessions require the local D1 migrations below.
 
 ```sh
 npm run build
@@ -68,6 +88,17 @@ npx tsc --noEmit
 ```
 
 The first command creates the production build. The remaining commands verify the game rules and TypeScript configuration. Engine tests cover combat, all three bosses, relic passives, progression, save migration, malformed saves, and 220 seeded campaigns played through real actions with repeated save reloads. To preview the built Cloudflare Worker locally, run `npm start` after building; this does not publish the website.
+
+Build the Worker and apply each pending D1 migration in order before running `npm start`:
+
+```sh
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_coop_accounts_and_rooms.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_coop_guest_identities.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_coop_world_boss.sql
+npm start
+```
+
+Use two separate browser profiles, or a regular window and a private window, to sign in as different players. Sites applies the migration to the hosted database during deployment.
 
 ## Project layout
 

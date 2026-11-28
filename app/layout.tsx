@@ -10,6 +10,9 @@ import "./combat-guide.css";
 import "./reading.css";
 import "./mobile-layout.css";
 import "./music-settings.css";
+import "./compendium.css";
+import "./game-select.css";
+import "./wardrobe.css";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -19,7 +22,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "TALEBREAKERS — Legends Reawakened",
-  description: "Five Thai literary legends, 150 original cards, branching routes, relics and potions. A pixel art deck-building odyssey across thirty floors. No login needed.",
+  description: "Five Thai literary legends and 150 original cards. Play all thirty stages solo or in online co-op. Join a friend as a guest or sign in.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
