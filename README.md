@@ -125,7 +125,6 @@ Built with React, Vinext/Vite, CSS, Lucide icons, and Web Audio, with a Cloudfla
 | `src/game/audio.js`, `src/game/score.js`, `src/game/music-instruments.js` | Original adaptive score, local instrument synthesis, effects, independent volumes, and audio lifecycle |
 | `scripts/render-music-preview.mjs` | Offline WAV reference mix for auditioning the score and loop transitions |
 | `src/game/audio.test.js` | Audio preferences, scheduling, scene transitions, mute, and browser lifecycle regressions |
-| `public/art/` | Game illustrations and generation prompts |
 
 ## Adaptation and artwork
 
