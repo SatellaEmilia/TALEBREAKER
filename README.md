@@ -133,3 +133,13 @@ Hanuman and the wider visual setting draw inspiration from Thai literature and a
 The active illustrations are **AI-generated in a detailed 16-bit Thai fantasy pixel art style**. Runtime backgrounds use a 384 × 216 grid, sprites use equal square atlas cells, and ability illustrations use four 96 × 96 cells. Nearest-neighbor rendering preserves the pixel grid; the UI uses square brass frames, hard shadows, and locally hosted Pixelify Sans. Thai text uses Noto Sans Thai for legibility. Combat effects render on a low-resolution canvas and movement uses discrete frames.
 
 Generation prompts and asset notes are recorded in [`public/art/pixel/`](public/art/pixel/). New character pose sheets and 150 card illustrations are recorded in [`public/art/pixel/classes/prompts.md`](public/art/pixel/classes/prompts.md). Generated full-resolution source images remain in its `source/` folder. Previous painterly assets remain available for provenance. Pixelify Sans is distributed under the SIL Open Font License; the license is included in [`public/fonts/pixelify-OFL.txt`](public/fonts/pixelify-OFL.txt).
+
+The [`artwork/`](artwork/) folder contains transparent character and item PNGs, outfit sprites and reference sheets, the editable Sang Thong Blender model with a GLB export, and rendered samples of the original soundtrack.
+
+## License
+
+The project’s original source code and documentation are available under the [MIT License](LICENSE).
+
+The original artwork, including the illustrations in [`public/art/`](public/art/), exported assets in [`artwork/`](artwork/), and game icon, is available under [Creative Commons Attribution 4.0 International](LICENSE-ASSETS). That license also covers the original story, game writing, and music. Credit **TALEBREAKER contributors**, link to the project and license, and indicate any changes. [Project on GitHub](https://github.com/SatellaEmilia/TALEBREAKER) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Bundled third-party material carries its own licenses. See the notices for [Pixelify Sans](public/fonts/pixelify-OFL.txt), [shadcn Tailwind CSS](vendor/shadcn-tailwind-4.13.0.LICENSE.md), and the [Sites Vite plugin](scripts/vite/sites-vite-plugin.LICENSE).
